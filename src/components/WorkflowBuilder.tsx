@@ -344,8 +344,8 @@ export default function WorkflowBuilder() {
                         <CardTitle className="text-sm">{selectedNode.data.label}</CardTitle>
                       </div>
                       <CardDescription className="space-y-1">
-                        <div>Type: <span className="font-mono text-xs">{selectedNode.type}</span></div>
-                        <div>ID: <span className="font-mono text-xs">{selectedNode.id}</span></div>
+                        <span className="block">Type: <span className="font-mono text-xs">{selectedNode.type}</span></span>
+                        <span className="block">ID: <span className="font-mono text-xs">{selectedNode.id}</span></span>
                       </CardDescription>
                     </CardHeader>
                   </Card>
