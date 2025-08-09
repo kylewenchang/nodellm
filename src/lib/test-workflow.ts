@@ -2,6 +2,7 @@ import { ExecutionEngine } from './ExecutionEngine';
 import { TextInputNodeExecutor } from './nodes/TextInputNode';
 import { TextOutputNodeExecutor } from './nodes/TextOutputNode';
 import { CombineNodeExecutor } from './nodes/CombineNode';
+import { OllamaNodeExecutor } from './nodes/OllamaNode';
 import { Workflow, BaseNode } from './types';
 
 export async function testSimpleWorkflow() {
@@ -245,6 +246,148 @@ export async function testCombineWorkflow() {
     return results;
   } catch (error) {
     console.error('Combine workflow execution failed:', error);
+    throw error;
+  }
+}
+
+export async function testOllamaWorkflow() {
+  console.log('\n=== Testing Ollama AI Workflow ===');
+
+  // Create execution engine and register node types
+  const engine = new ExecutionEngine();
+  engine.registerNodeType('text-input', new TextInputNodeExecutor());
+  engine.registerNodeType('text-output', new TextOutputNodeExecutor());
+  engine.registerNodeType('ollama', new OllamaNodeExecutor());
+
+  // Create nodes: Text Input → Ollama AI → Text Output
+  const inputNode: BaseNode = {
+    id: 'input-1',
+    type: 'text-input',
+    position: { x: 0, y: 0 },
+    data: {
+      label: 'Prompt Input',
+      inputPorts: [],
+      outputPorts: [
+        {
+          id: 'output',
+          type: 'text',
+          maxConnections: -1,
+          required: false,
+          description: 'Prompt text'
+        }
+      ],
+      config: {
+        text: 'Write a short poem about coding.'
+      }
+    }
+  };
+
+  const ollamaNode: BaseNode = {
+    id: 'ollama-1',
+    type: 'ollama',
+    position: { x: 200, y: 0 },
+    data: {
+      label: 'Ollama AI Model',
+      inputPorts: [
+        {
+          id: 'prompt',
+          type: 'text',
+          maxConnections: 1,
+          required: true,
+          description: 'Text prompt for the AI model'
+        },
+        {
+          id: 'system',
+          type: 'text',
+          maxConnections: 1,
+          required: false,
+          description: 'System prompt (optional)'
+        }
+      ],
+      outputPorts: [
+        {
+          id: 'response',
+          type: 'text',
+          maxConnections: -1,
+          required: false,
+          description: 'AI model response'
+        },
+        {
+          id: 'metadata',
+          type: 'json',
+          maxConnections: -1,
+          required: false,
+          description: 'Response metadata (timing, token counts, etc.)'
+        }
+      ],
+      config: {
+        model: 'llama3.2:latest',
+        temperature: 0.7,
+        max_tokens: 500,
+        system_prompt: 'You are a helpful assistant.',
+        stream: false
+      }
+    }
+  };
+
+  const outputNode: BaseNode = {
+    id: 'output-1',
+    type: 'text-output',
+    position: { x: 400, y: 0 },
+    data: {
+      label: 'AI Response Output',
+      inputPorts: [
+        {
+          id: 'input',
+          type: 'text',
+          maxConnections: 1,
+          required: true,
+          description: 'Text to display'
+        }
+      ],
+      outputPorts: [],
+      config: {}
+    }
+  };
+
+  // Create workflow
+  const workflow: Workflow = {
+    nodes: [inputNode, ollamaNode, outputNode],
+    edges: [
+      {
+        id: 'edge-1',
+        source: 'input-1',
+        sourceHandle: 'output',
+        target: 'ollama-1',
+        targetHandle: 'prompt'
+      },
+      {
+        id: 'edge-2',
+        source: 'ollama-1',
+        sourceHandle: 'response',
+        target: 'output-1',
+        targetHandle: 'input'
+      }
+    ]
+  };
+
+  console.log('Ollama Workflow:', JSON.stringify(workflow, null, 2));
+
+  // Execute workflow
+  try {
+    console.log('\n--- Connecting to Ollama at localhost:11434 ---');
+    const results = await engine.executeWorkflow(workflow);
+    
+    console.log('\n=== Ollama Execution Results ===');
+    for (const [nodeId, result] of results) {
+      console.log(`Node ${nodeId}:`, result);
+    }
+    
+    console.log('\n=== Ollama Test Complete ===');
+    return results;
+  } catch (error) {
+    console.error('Ollama workflow execution failed:', error);
+    console.error('Make sure Ollama is running at localhost:11434 and the model is available');
     throw error;
   }
 }
