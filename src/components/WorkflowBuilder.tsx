@@ -193,7 +193,7 @@ export default function WorkflowBuilder() {
           
           <div className="space-y-4">
             {(['input', 'output', 'transform', 'ai'] as const).map(category => {
-              const categoryNodes = NODE_TEMPLATES.filter(template => template.category === category);
+              const categoryNodes = NODE_DEFINITIONS.filter(template => template.category === category);
               if (categoryNodes.length === 0) return null;
               
               return (
@@ -268,7 +268,7 @@ export default function WorkflowBuilder() {
 
           {/* Render Nodes */}
           {workflow.nodes.map((node) => {
-            const template = NODE_TEMPLATES.find(t => t.type === node.type);
+            const template = NODE_DEFINITIONS.find(t => t.type === node.type);
             const Icon = template?.icon || Type;
             
             return (
@@ -337,7 +337,7 @@ export default function WorkflowBuilder() {
                     <CardHeader className="pb-2">
                       <div className="flex items-center gap-2">
                         {(() => {
-                          const template = NODE_TEMPLATES.find(t => t.type === selectedNode.type);
+                          const template = NODE_DEFINITIONS.find(t => t.type === selectedNode.type);
                           const Icon = template?.icon || Type;
                           return <Icon className="h-4 w-4 text-primary" />;
                         })()}
@@ -546,12 +546,13 @@ function SettingsPanel({ onClose }: SettingsPanelProps) {
   const [testResults, setTestResults] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const runTest = async (testType: 'simple' | 'combine' | 'ollama') => {
+  const runTest = async (testType: 'simple' | 'combine' | 'ollama' | 'dynamic-ports') => {
     setIsLoading(true);
     setTestResults(`Running ${testType} workflow test...\n`);
     
     try {
       const { testSimpleWorkflow, testCombineWorkflow, testOllamaWorkflow } = await import('@/lib/test-workflow');
+      const { testDynamicPorts } = await import('@/lib/test-dynamic-ports');
       
       // Capture console output
       const originalLog = console.log;
@@ -572,6 +573,8 @@ function SettingsPanel({ onClose }: SettingsPanelProps) {
         await testSimpleWorkflow();
       } else if (testType === 'combine') {
         await testCombineWorkflow();
+      } else if (testType === 'dynamic-ports') {
+        await testDynamicPorts();
       } else {
         await testOllamaWorkflow();
       }
@@ -603,7 +606,7 @@ function SettingsPanel({ onClose }: SettingsPanelProps) {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <Button
               onClick={() => runTest('simple')}
               disabled={isLoading}
@@ -628,6 +631,14 @@ function SettingsPanel({ onClose }: SettingsPanelProps) {
             >
               Ollama Test
             </Button>
+            <Button
+              onClick={() => runTest('dynamic-ports')}
+              disabled={isLoading}
+              variant="outline"
+              size="sm"
+            >
+              Dynamic Ports
+            </Button>
           </div>
 
           {testResults && (
@@ -647,6 +658,7 @@ function SettingsPanel({ onClose }: SettingsPanelProps) {
             <p><strong>Simple Test:</strong> TextInput → TextOutput</p>
             <p><strong>Combine Test:</strong> TextInput1 + TextInput2 → CombineNode → TextOutput</p>
             <p><strong>Ollama Test:</strong> TextInput → OllamaAI → TextOutput (requires Ollama running)</p>
+            <p><strong>Dynamic Ports:</strong> Tests adding/removing ports on nodes and execution</p>
           </div>
         </CardContent>
       </Card>
