@@ -64,7 +64,6 @@ export default function WorkflowBuilder() {
   const [selectedNode, setSelectedNode] = useState<BaseNode | null>(null);
   const [executionResults, setExecutionResults] = useState<Map<string, any> | null>(null);
   const [isExecuting, setIsExecuting] = useState(false);
-  const [draggedNode, setDraggedNode] = useState<NodeDefinition | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const canvasRef = useRef<HTMLDivElement>(null);
   const { theme, setTheme } = useTheme();
@@ -86,31 +85,6 @@ export default function WorkflowBuilder() {
     };
   };
 
-  const handleDragStart = (e: React.DragEvent, definition: NodeDefinition) => {
-    setDraggedNode(definition);
-    e.dataTransfer.effectAllowed = 'copy';
-  };
-
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'copy';
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    if (!draggedNode || !canvasRef.current) return;
-
-    const rect = canvasRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    const newNode = createNodeFromDefinition(draggedNode, x, y);
-    setWorkflow(prev => ({
-      ...prev,
-      nodes: [...prev.nodes, newNode]
-    }));
-    setDraggedNode(null);
-  };
 
   const handleNodeClick = (node: BaseNode) => {
     setSelectedNode(node);
@@ -205,9 +179,7 @@ export default function WorkflowBuilder() {
                     {categoryNodes.map((template) => (
                       <Card
                         key={template.type}
-                        className="cursor-move hover:bg-accent transition-colors group"
-                        draggable
-                        onDragStart={(e) => handleDragStart(e, template)}
+                        className="cursor-pointer hover:bg-accent transition-colors group"
                       >
                         <CardContent className="p-3">
                           <div className="flex items-center gap-2">
@@ -253,15 +225,13 @@ export default function WorkflowBuilder() {
         <div
           ref={canvasRef}
           className="flex-1 relative bg-muted/20 overflow-hidden"
-          onDragOver={handleDragOver}
-          onDrop={handleDrop}
         >
           {workflow.nodes.length === 0 && (
             <div className="absolute inset-0 flex items-center justify-center">
               <div className="text-center text-muted-foreground">
                 <Plus className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                <p className="text-lg">Drag nodes here to create your workflow</p>
-                <p className="text-sm mt-2">Click nodes to configure them</p>
+                <p className="text-lg">Canvas ready for new drag system</p>
+                <p className="text-sm mt-2">New mouse/drag handlers will be implemented here</p>
               </div>
             </div>
           )}
