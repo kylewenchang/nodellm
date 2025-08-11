@@ -29,6 +29,14 @@ export interface NodeConfig {
   [key: string]: any;
 }
 
+// Port management operations
+export interface PortOperation {
+  type: 'add' | 'remove' | 'modify';
+  portType: 'input' | 'output';
+  port?: Port;
+  portId?: string;
+}
+
 // Custom node structure for the workflow system
 export interface BaseNode {
   id: string;
@@ -40,6 +48,17 @@ export interface BaseNode {
     outputPorts: OutputPort[];
     config: NodeConfig;
   };
+  
+  // Dynamic port management methods
+  addInputPort?(port: Omit<InputPort, 'id'>): string; // Returns new port ID
+  addOutputPort?(port: Omit<OutputPort, 'id'>): string; // Returns new port ID
+  removeInputPort?(portId: string): boolean;
+  removeOutputPort?(portId: string): boolean;
+  updatePortConfig?(portId: string, updates: Partial<Port>): boolean;
+  canAddInputPort?(): boolean;
+  canAddOutputPort?(): boolean;
+  canRemoveInputPort?(portId: string): boolean;
+  canRemoveOutputPort?(portId: string): boolean;
 }
 
 // Execution interfaces
@@ -63,6 +82,12 @@ export interface ExecutionResult {
 export abstract class NodeExecutor {
   abstract execute(context: ExecutionContext): Promise<ExecutionResult>;
   abstract getNodeDefinition(): Pick<BaseNode, 'type' | 'data'>;
+  
+  // Optional: Create a dynamic node instance with port management capabilities
+  createDynamicNode?(nodeId: string, position: { x: number; y: number }): BaseNode;
+  
+  // Optional: Validate if a port operation is allowed for this node type
+  validatePortOperation?(operation: PortOperation, node: BaseNode): boolean;
 }
 
 // Workflow structure
