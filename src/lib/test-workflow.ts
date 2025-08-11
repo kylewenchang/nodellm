@@ -1,6 +1,7 @@
 import { ExecutionEngine } from './ExecutionEngine';
 import { TextInputNodeExecutor } from './nodes/TextInputNode';
 import { TextOutputNodeExecutor } from './nodes/TextOutputNode';
+import { TextNodeExecutor } from './nodes/TextNode';
 import { CombineNodeExecutor } from './nodes/CombineNode';
 import { OllamaNodeExecutor } from './nodes/OllamaNode';
 import { Workflow, BaseNode } from './types';
@@ -390,4 +391,134 @@ export async function testOllamaWorkflow() {
     console.error('Make sure Ollama is running at localhost:11434 and the model is available');
     throw error;
   }
+}
+
+export async function testTextNodeWorkflow() {
+  console.log('=== Testing Unified TextNode Workflow ===');
+
+  // Create execution engine and register node types
+  const engine = new ExecutionEngine();
+  engine.registerNodeType('text-input', new TextInputNodeExecutor());
+  engine.registerNodeType('text', new TextNodeExecutor());
+
+  // Test 1: TextNode as source (no input connected)
+  console.log('\n--- Test 1: TextNode as Source ---');
+  const sourceTextNode: BaseNode = {
+    id: 'source-text',
+    type: 'text',
+    position: { x: 0, y: 0 },
+    data: {
+      label: 'Source Text Node',
+      inputPorts: [
+        {
+          id: 'input',
+          type: 'text',
+          maxConnections: 1,
+          required: false,
+          description: 'Text input (optional)'
+        }
+      ],
+      outputPorts: [
+        {
+          id: 'output',
+          type: 'text',
+          maxConnections: -1,
+          required: false,
+          description: 'Text output'
+        }
+      ],
+      config: {
+        text: 'Hello from source TextNode!'
+      }
+    }
+  };
+
+  const workflow1: Workflow = {
+    nodes: [sourceTextNode],
+    connections: []
+  };
+
+  try {
+    const results1 = await engine.executeWorkflow(workflow1);
+    console.log('Source TextNode Result:', results1.get('source-text'));
+  } catch (error) {
+    console.error('Source TextNode test failed:', error);
+  }
+
+  // Test 2: TextNode as passthrough (input connected)
+  console.log('\n--- Test 2: TextNode as Passthrough ---');
+  const inputNode: BaseNode = {
+    id: 'input-1',
+    type: 'text-input',
+    position: { x: 0, y: 0 },
+    data: {
+      label: 'Input Source',
+      inputPorts: [],
+      outputPorts: [
+        {
+          id: 'output',
+          type: 'text',
+          maxConnections: -1,
+          required: false,
+          description: 'Text output'
+        }
+      ],
+      config: {
+        text: 'Input from TextInputNode!'
+      }
+    }
+  };
+
+  const passthroughTextNode: BaseNode = {
+    id: 'passthrough-text',
+    type: 'text',
+    position: { x: 200, y: 0 },
+    data: {
+      label: 'Passthrough Text Node',
+      inputPorts: [
+        {
+          id: 'input',
+          type: 'text',
+          maxConnections: 1,
+          required: false,
+          description: 'Text input (optional)'
+        }
+      ],
+      outputPorts: [
+        {
+          id: 'output',
+          type: 'text',
+          maxConnections: -1,
+          required: false,
+          description: 'Text output'
+        }
+      ],
+      config: {
+        text: 'This should be ignored since input is connected'
+      }
+    }
+  };
+
+  const workflow2: Workflow = {
+    nodes: [inputNode, passthroughTextNode],
+    connections: [
+      {
+        id: 'conn-1',
+        sourceNode: 'input-1',
+        sourcePort: 'output',
+        targetNode: 'passthrough-text',
+        targetPort: 'input'
+      }
+    ]
+  };
+
+  try {
+    const results2 = await engine.executeWorkflow(workflow2);
+    console.log('Input Node Result:', results2.get('input-1'));
+    console.log('Passthrough TextNode Result:', results2.get('passthrough-text'));
+  } catch (error) {
+    console.error('Passthrough TextNode test failed:', error);
+  }
+
+  console.log('\n=== TextNode Test Complete ===');
 }

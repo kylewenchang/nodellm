@@ -5,6 +5,7 @@ import { BaseNode, Workflow } from '@/lib/types';
 import { ExecutionEngine } from '@/lib/ExecutionEngine';
 import { TextInputNodeExecutor } from '@/lib/nodes/TextInputNode';
 import { TextOutputNodeExecutor } from '@/lib/nodes/TextOutputNode';
+import { TextNodeExecutor } from '@/lib/nodes/TextNode';
 import { CombineNodeExecutor } from '@/lib/nodes/CombineNode';
 import { OllamaNodeExecutor } from '@/lib/nodes/OllamaNode';
 import { Button } from '@/components/ui/button';
@@ -40,6 +41,14 @@ const NODE_DEFINITIONS: NodeDefinition[] = [
     executor: TextOutputNodeExecutor,
     icon: MessageSquare,
     category: 'output'
+  },
+  {
+    type: 'text',
+    label: 'Text Node',
+    description: 'Unified text input/output node',
+    executor: TextNodeExecutor,
+    icon: Type,
+    category: 'input'
   },
   {
     type: 'combine',
@@ -121,6 +130,7 @@ export default function WorkflowBuilder() {
       // Register node executors
       engine.registerNodeType('text-input', new TextInputNodeExecutor());
       engine.registerNodeType('text-output', new TextOutputNodeExecutor());
+      engine.registerNodeType('text', new TextNodeExecutor());
       engine.registerNodeType('combine', new CombineNodeExecutor());
       engine.registerNodeType('ollama', new OllamaNodeExecutor());
 
@@ -411,6 +421,26 @@ function NodeConfigForm({ node, onConfigChange }: NodeConfigFormProps) {
         </Card>
       );
 
+    case 'text':
+      return (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Text Content</CardTitle>
+            <CardDescription className="text-xs">
+              Text to use when no input is connected
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Textarea
+              value={config.text || ''}
+              onChange={(e) => handleChange('text', e.target.value)}
+              placeholder="Enter text content (used when no input connected)..."
+              rows={3}
+            />
+          </CardContent>
+        </Card>
+      );
+
     case 'ollama':
       return (
         <Card>
@@ -516,12 +546,12 @@ function SettingsPanel({ onClose }: SettingsPanelProps) {
   const [testResults, setTestResults] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const runTest = async (testType: 'simple' | 'combine' | 'ollama' | 'dynamic-ports') => {
+  const runTest = async (testType: 'simple' | 'combine' | 'textnode' | 'ollama' | 'dynamic-ports') => {
     setIsLoading(true);
     setTestResults(`Running ${testType} workflow test...\n`);
     
     try {
-      const { testSimpleWorkflow, testCombineWorkflow, testOllamaWorkflow } = await import('@/lib/test-workflow');
+      const { testSimpleWorkflow, testCombineWorkflow, testOllamaWorkflow, testTextNodeWorkflow } = await import('@/lib/test-workflow');
       const { testDynamicPorts } = await import('@/lib/test-dynamic-ports');
       
       // Capture console output
@@ -543,6 +573,8 @@ function SettingsPanel({ onClose }: SettingsPanelProps) {
         await testSimpleWorkflow();
       } else if (testType === 'combine') {
         await testCombineWorkflow();
+      } else if (testType === 'textnode') {
+        await testTextNodeWorkflow();
       } else if (testType === 'dynamic-ports') {
         await testDynamicPorts();
       } else {
@@ -592,6 +624,14 @@ function SettingsPanel({ onClose }: SettingsPanelProps) {
               size="sm"
             >
               Combine Test
+            </Button>
+            <Button
+              onClick={() => runTest('textnode')}
+              disabled={isLoading}
+              variant="outline"
+              size="sm"
+            >
+              TextNode Test
             </Button>
             <Button
               onClick={() => runTest('ollama')}
