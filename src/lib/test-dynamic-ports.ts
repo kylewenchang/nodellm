@@ -1,5 +1,5 @@
 // Test script for dynamic port management functionality
-import { DynamicCombineNode, CombineNodeExecutor } from './nodes/CombineNode';
+import { CombineNode, CombineNodeExecutor } from './nodes/CombineNode';
 
 export async function testDynamicPorts() {
   console.log('🧪 Testing Dynamic Port Management System\n');
@@ -7,7 +7,7 @@ export async function testDynamicPorts() {
   // Test 1: Basic DynamicNode Port Management
   console.log('=== Test 1: Basic Port Addition/Removal ===');
 
-  const node = new DynamicCombineNode('test-node', { x: 100, y: 100 }, 2);
+  const node = new CombineNode('test-node', { x: 100, y: 100 }, 2);
 
   console.log(`Initial state: ${node.data.inputPorts.length} inputs, ${node.data.outputPorts.length} outputs`);
   console.log('Input ports:', node.data.inputPorts.map(p => `${p.id}(${p.type}, required:${p.required})`));
@@ -74,7 +74,7 @@ export async function testDynamicPorts() {
   console.log('\n=== Test 4: Execution with Dynamic Ports ===');
 
   // Create a fresh node with 4 inputs for execution test
-  const execNode = new DynamicCombineNode('exec-test', { x: 0, y: 0 }, 2);
+  const execNode = new CombineNode('exec-test', { x: 0, y: 0 }, 2);
   execNode.addInputPort({ type: 'text', required: false, description: 'Input 3' });
   execNode.addInputPort({ type: 'text', required: false, description: 'Input 4' });
 

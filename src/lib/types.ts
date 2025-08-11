@@ -37,6 +37,16 @@ export interface PortOperation {
   portId?: string;
 }
 
+// Dynamic port configuration interface
+export interface DynamicPortConfig {
+  inputPattern?: string;  // e.g. 'text{n}' for text1, text2, text3...
+  outputPattern?: string; // e.g. 'result{n}' for result1, result2...
+  minInputs?: number;     // Minimum number of input ports
+  maxInputs?: number;     // Maximum number of input ports (-1 for unlimited)
+  minOutputs?: number;    // Minimum number of output ports
+  maxOutputs?: number;    // Maximum number of output ports (-1 for unlimited)
+}
+
 // Custom node structure for the workflow system
 export interface BaseNode {
   id: string;
@@ -46,12 +56,12 @@ export interface BaseNode {
     label: string;
     inputPorts: InputPort[];
     outputPorts: OutputPort[];
-    config: NodeConfig;
+    config: NodeConfig & { dynamicPortConfig?: DynamicPortConfig };
   };
   
   // Dynamic port management methods
-  addInputPort?(port: Omit<InputPort, 'id'>): string; // Returns new port ID
-  addOutputPort?(port: Omit<OutputPort, 'id'>): string; // Returns new port ID
+  addInputPort?(port?: Partial<InputPort>, customPrefix?: string): string; // Returns new port ID
+  addOutputPort?(port?: Partial<OutputPort>, customPrefix?: string): string; // Returns new port ID
   removeInputPort?(portId: string): boolean;
   removeOutputPort?(portId: string): boolean;
   updatePortConfig?(portId: string, updates: Partial<Port>): boolean;
@@ -59,6 +69,18 @@ export interface BaseNode {
   canAddOutputPort?(): boolean;
   canRemoveInputPort?(portId: string): boolean;
   canRemoveOutputPort?(portId: string): boolean;
+  
+  // Port discovery methods
+  getInputPort?(portId: string): InputPort | undefined;
+  getOutputPort?(portId: string): OutputPort | undefined;
+  getRequiredInputPorts?(): InputPort[];
+  getOptionalInputPorts?(): InputPort[];
+  getRequiredOutputPorts?(): OutputPort[];
+  getOptionalOutputPorts?(): OutputPort[];
+  
+  // Escape hatch for custom port logic
+  addCustomInputPort?(port: Partial<InputPort> & { customLogic?: any }): string;
+  addCustomOutputPort?(port: Partial<OutputPort> & { customLogic?: any }): string;
 }
 
 // Execution interfaces

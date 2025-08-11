@@ -1,5 +1,5 @@
-import { BaseNode, ExecutionContext, ExecutionResult, NodeExecutor, InputPort, OutputPort } from '../types';
-import { DynamicNode } from '../DynamicNode';
+import { BaseNode as IBaseNode, ExecutionContext, ExecutionResult, NodeExecutor, InputPort, OutputPort } from '../types';
+import { BaseNode } from '../BaseNode';
 
 export interface CombineNodeConfig {
   mode: 'concatenate' | 'join' | 'template';
@@ -8,7 +8,7 @@ export interface CombineNodeConfig {
   inputCount: number; // How many input ports to create
 }
 
-export class DynamicCombineNode extends DynamicNode {
+export class CombineNode extends BaseNode {
   constructor(id: string, position: { x: number; y: number }, inputCount: number = 2) {
     const inputPorts: InputPort[] = [];
     
@@ -38,17 +38,23 @@ export class DynamicCombineNode extends DynamicNode {
         mode: 'join',
         separator: ' ',
         template: '{text1} and {text2}',
-        inputCount: inputCount
+        inputCount: inputCount,
+        dynamicPortConfig: {
+          inputPattern: 'text{n}', // Generates text1, text2, text3...
+          minInputs: 2,
+          maxInputs: -1, // Unlimited inputs
+          maxOutputs: 1  // Only one output allowed
+        }
       }
     });
   }
 
-  // Override port management for combine-specific behavior
-  addInputPort(port: Omit<InputPort, 'id'>): string {
+  // Override port addition to enforce text type for combine nodes
+  addInputPort(port?: Partial<InputPort>): string {
     const id = super.addInputPort({
-      ...port,
       type: 'text', // Force text type for combine node
-      required: false // Additional ports are optional
+      required: false, // Additional ports are optional
+      ...port
     });
     
     // Update inputCount in config
@@ -56,24 +62,13 @@ export class DynamicCombineNode extends DynamicNode {
     return id;
   }
 
-  canRemoveInputPort(portId: string): boolean {
-    // Can't go below 2 inputs for combine node
-    return this.data.inputPorts.length > 2;
-  }
-
-  canAddOutputPort(): boolean {
-    // Combine node should only have one output
-    return false;
-  }
-
   protected onPortAdded(portType: 'input' | 'output', port: InputPort | OutputPort): void {
     if (portType === 'input') {
       // Update template with new placeholder
-      const inputCount = this.data.inputPorts.length;
       const currentTemplate = this.data.config.template as string;
       
       // Add new placeholder if not already in template
-      const newPlaceholder = `{text${inputCount}}`;
+      const newPlaceholder = `{${port.id}}`;
       if (!currentTemplate.includes(newPlaceholder)) {
         this.data.config.template = `${currentTemplate} ${newPlaceholder}`;
       }
@@ -95,7 +90,7 @@ export class DynamicCombineNode extends DynamicNode {
 }
 
 export class CombineNodeExecutor extends NodeExecutor {
-  getNodeDefinition(): Pick<BaseNode, 'type' | 'data'> {
+  getNodeDefinition(): Pick<IBaseNode, 'type' | 'data'> {
     const inputCount = 2; // Default to 2 inputs
     const inputPorts = [];
     
@@ -127,26 +122,21 @@ export class CombineNodeExecutor extends NodeExecutor {
           mode: 'join',
           separator: ' ',
           template: '{text1} and {text2}',
-          inputCount: inputCount
+          inputCount: inputCount,
+          dynamicPortConfig: {
+            inputPattern: 'text{n}',
+            minInputs: 2,
+            maxInputs: -1,
+            maxOutputs: 1
+          }
         }
       }
     };
   }
 
-  // Create dynamic node instance
-  createDynamicNode(nodeId: string, position: { x: number; y: number }): BaseNode {
-    return new DynamicCombineNode(nodeId, position, 2);
-  }
-
-  // Validate port operations for combine nodes
-  validatePortOperation(operation: any, node: BaseNode): boolean {
-    if (operation.type === 'add' && operation.portType === 'output') {
-      return false; // Combine nodes should only have one output
-    }
-    if (operation.type === 'remove' && operation.portType === 'input') {
-      return node.data.inputPorts.length > 2; // Keep at least 2 inputs
-    }
-    return true;
+  // Create node instance
+  createDynamicNode(nodeId: string, position: { x: number; y: number }): IBaseNode {
+    return new CombineNode(nodeId, position, 2);
   }
 
   async execute(context: ExecutionContext): Promise<ExecutionResult> {
