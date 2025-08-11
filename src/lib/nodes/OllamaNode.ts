@@ -23,7 +23,7 @@ export interface OllamaResponse {
 }
 
 export class OllamaNodeExecutor extends NodeExecutor {
-  getNodeTemplate(): Pick<BaseNode, 'type' | 'data'> {
+  getNodeDefinition(): Pick<BaseNode, 'type' | 'data'> {
     return {
       type: 'ollama',
       data: {

@@ -5,7 +5,7 @@ export interface TextInputConfig {
 }
 
 export class TextInputNodeExecutor extends NodeExecutor {
-  getNodeTemplate(): Pick<BaseNode, 'type' | 'data'> {
+  getNodeDefinition(): Pick<BaseNode, 'type' | 'data'> {
     return {
       type: 'text-input',
       data: {

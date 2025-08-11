@@ -60,13 +60,13 @@ export async function testSimpleWorkflow() {
   // Create workflow
   const workflow: Workflow = {
     nodes: [inputNode, outputNode],
-    edges: [
+    connections: [
       {
         id: 'edge-1',
         source: 'input-1',
-        sourceHandle: 'output',
+        sourcePort: 'output',
         target: 'output-1',
-        targetHandle: 'input'
+        targetPort: 'input'
       }
     ]
   };
@@ -206,27 +206,27 @@ export async function testCombineWorkflow() {
   // Create workflow with fan-out pattern
   const workflow: Workflow = {
     nodes: [input1, input2, combineNode, outputNode],
-    edges: [
+    connections: [
       {
         id: 'edge-1',
         source: 'input-1',
-        sourceHandle: 'output',
+        sourcePort: 'output',
         target: 'combine-1',
-        targetHandle: 'text1'
+        targetPort: 'text1'
       },
       {
         id: 'edge-2',
         source: 'input-2',
-        sourceHandle: 'output',
+        sourcePort: 'output',
         target: 'combine-1',
-        targetHandle: 'text2'
+        targetPort: 'text2'
       },
       {
         id: 'edge-3',
         source: 'combine-1',
-        sourceHandle: 'output',
+        sourcePort: 'output',
         target: 'output-1',
-        targetHandle: 'input'
+        targetPort: 'input'
       }
     ]
   };
@@ -353,20 +353,20 @@ export async function testOllamaWorkflow() {
   // Create workflow
   const workflow: Workflow = {
     nodes: [inputNode, ollamaNode, outputNode],
-    edges: [
+    connections: [
       {
         id: 'edge-1',
         source: 'input-1',
-        sourceHandle: 'output',
+        sourcePort: 'output',
         target: 'ollama-1',
-        targetHandle: 'prompt'
+        targetPort: 'prompt'
       },
       {
         id: 'edge-2',
         source: 'ollama-1',
-        sourceHandle: 'response',
+        sourcePort: 'response',
         target: 'output-1',
-        targetHandle: 'input'
+        targetPort: 'input'
       }
     ]
   };

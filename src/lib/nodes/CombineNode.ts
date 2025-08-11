@@ -8,7 +8,7 @@ export interface CombineNodeConfig {
 }
 
 export class CombineNodeExecutor extends NodeExecutor {
-  getNodeTemplate(): Pick<BaseNode, 'type' | 'data'> {
+  getNodeDefinition(): Pick<BaseNode, 'type' | 'data'> {
     const inputCount = 2; // Default to 2 inputs
     const inputPorts = [];
     
@@ -16,7 +16,7 @@ export class CombineNodeExecutor extends NodeExecutor {
       inputPorts.push({
         id: `text${i}`,
         type: 'text' as const,
-        maxConnections: 1,
+        maxConnections: 1 as const,
         required: i <= 2, // First 2 inputs required, rest optional
         description: `Text input ${i}`
       });

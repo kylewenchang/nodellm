@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
-import { BaseNode, Workflow, Connection } from '@/lib/types';
+import { BaseNode, Workflow } from '@/lib/types';
 import { ExecutionEngine } from '@/lib/ExecutionEngine';
 import { TextInputNodeExecutor } from '@/lib/nodes/TextInputNode';
 import { TextOutputNodeExecutor } from '@/lib/nodes/TextOutputNode';
@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Settings, Play, Trash2, Plus, Sun, Moon, Brain, Type, Combine, MessageSquare } from 'lucide-react';
 import { useTheme } from '@/components/theme-provider';
 
-interface NodeTemplate {
+interface NodeDefinition {
   type: string;
   label: string;
   description: string;
@@ -24,7 +24,7 @@ interface NodeTemplate {
   category: 'input' | 'output' | 'transform' | 'ai';
 }
 
-const NODE_TEMPLATES: NodeTemplate[] = [
+const NODE_DEFINITIONS: NodeDefinition[] = [
   {
     type: 'text-input',
     label: 'Text Input',
@@ -60,34 +60,34 @@ const NODE_TEMPLATES: NodeTemplate[] = [
 ];
 
 export default function WorkflowBuilder() {
-  const [workflow, setWorkflow] = useState<Workflow>({ nodes: [], edges: [] });
+  const [workflow, setWorkflow] = useState<Workflow>({ nodes: [], connections: [] });
   const [selectedNode, setSelectedNode] = useState<BaseNode | null>(null);
   const [executionResults, setExecutionResults] = useState<Map<string, any> | null>(null);
   const [isExecuting, setIsExecuting] = useState(false);
-  const [draggedNode, setDraggedNode] = useState<NodeTemplate | null>(null);
+  const [draggedNode, setDraggedNode] = useState<NodeDefinition | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const canvasRef = useRef<HTMLDivElement>(null);
   const { theme, setTheme } = useTheme();
 
   const generateId = () => Math.random().toString(36).substr(2, 9);
 
-  const createNodeFromTemplate = (template: NodeTemplate, x: number, y: number): BaseNode => {
-    const executor = new template.executor();
-    const nodeTemplate = executor.getNodeTemplate();
+  const createNodeFromDefinition = (definition: NodeDefinition, x: number, y: number): BaseNode => {
+    const executor = new definition.executor();
+    const nodeDefinition = executor.getNodeDefinition();
     
     return {
       id: generateId(),
-      type: template.type,
+      type: definition.type,
       position: { x, y },
       data: {
-        ...nodeTemplate.data,
-        label: template.label
+        ...nodeDefinition.data,
+        label: definition.label
       }
     };
   };
 
-  const handleDragStart = (e: React.DragEvent, template: NodeTemplate) => {
-    setDraggedNode(template);
+  const handleDragStart = (e: React.DragEvent, definition: NodeDefinition) => {
+    setDraggedNode(definition);
     e.dataTransfer.effectAllowed = 'copy';
   };
 
@@ -104,7 +104,7 @@ export default function WorkflowBuilder() {
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
 
-    const newNode = createNodeFromTemplate(draggedNode, x, y);
+    const newNode = createNodeFromDefinition(draggedNode, x, y);
     setWorkflow(prev => ({
       ...prev,
       nodes: [...prev.nodes, newNode]
@@ -130,7 +130,7 @@ export default function WorkflowBuilder() {
   const deleteNode = (nodeId: string) => {
     setWorkflow(prev => ({
       nodes: prev.nodes.filter(node => node.id !== nodeId),
-      edges: prev.edges.filter(edge => edge.source !== nodeId && edge.target !== nodeId)
+      connections: prev.connections.filter(connection => connection.source !== nodeId && connection.target !== nodeId)
     }));
     if (selectedNode?.id === nodeId) {
       setSelectedNode(null);
@@ -161,7 +161,7 @@ export default function WorkflowBuilder() {
   };
 
   const clearWorkflow = () => {
-    setWorkflow({ nodes: [], edges: [] });
+    setWorkflow({ nodes: [], connections: [] });
     setSelectedNode(null);
     setExecutionResults(null);
   };

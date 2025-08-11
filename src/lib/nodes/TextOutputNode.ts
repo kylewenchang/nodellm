@@ -1,7 +1,7 @@
 import { BaseNode, ExecutionContext, ExecutionResult, NodeExecutor } from '../types';
 
 export class TextOutputNodeExecutor extends NodeExecutor {
-  getNodeTemplate(): Pick<BaseNode, 'type' | 'data'> {
+  getNodeDefinition(): Pick<BaseNode, 'type' | 'data'> {
     return {
       type: 'text-output',
       data: {

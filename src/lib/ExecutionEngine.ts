@@ -1,4 +1,4 @@
-import { BaseNode, Connection, NodeExecutor, ExecutionContext, ExecutionResult, Workflow, NodeData } from './types';
+import { Connection, NodeExecutor, ExecutionContext, ExecutionResult, Workflow, NodeData } from './types';
 
 export class ExecutionEngine {
   private nodeExecutors: Map<string, NodeExecutor> = new Map();
@@ -72,9 +72,9 @@ export class ExecutionEngine {
       temp.add(nodeId);
 
       // Visit all nodes that depend on this node's output
-      const dependents = workflow.edges
-        .filter(edge => edge.source === nodeId)
-        .map(edge => edge.target);
+      const dependents = workflow.connections
+        .filter(connection => connection.source === nodeId)
+        .map(connection => connection.target);
 
       for (const dependent of dependents) {
         visit(dependent);
@@ -99,13 +99,13 @@ export class ExecutionEngine {
     const inputs: NodeData = {};
 
     // Find all edges that target this node
-    const incomingEdges = workflow.edges.filter(edge => edge.target === nodeId);
+    const incomingConnections = workflow.connections.filter(connection => connection.target === nodeId);
 
-    for (const edge of incomingEdges) {
-      const sourceResult = results.get(edge.source);
+    for (const connection of incomingConnections) {
+      const sourceResult = results.get(connection.source);
       if (sourceResult && sourceResult.success) {
-        const outputValue = sourceResult.outputs[edge.sourceHandle];
-        inputs[edge.targetHandle] = outputValue;
+        const outputValue = sourceResult.outputs[connection.sourcePort];
+        inputs[connection.targetPort] = outputValue;
       }
     }
 

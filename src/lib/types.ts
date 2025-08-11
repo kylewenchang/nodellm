@@ -1,4 +1,4 @@
-// React Flow compatible node types and interfaces
+// Custom node types and interfaces for workflow system
 
 export type PortType = 'text' | 'json' | 'file' | 'stream' | 'any';
 
@@ -20,16 +20,16 @@ export interface OutputPort extends Port {
 export interface Connection {
   id: string;
   source: string;    // sourceNodeId
-  sourceHandle: string; // sourcePortId  
+  sourcePort: string; // sourcePortId  
   target: string;    // targetNodeId
-  targetHandle: string; // targetPortId
+  targetPort: string; // targetPortId
 }
 
 export interface NodeConfig {
   [key: string]: any;
 }
 
-// React Flow compatible node structure
+// Custom node structure for the workflow system
 export interface BaseNode {
   id: string;
   type: string;
@@ -62,11 +62,11 @@ export interface ExecutionResult {
 // Node executor base class
 export abstract class NodeExecutor {
   abstract execute(context: ExecutionContext): Promise<ExecutionResult>;
-  abstract getNodeTemplate(): Pick<BaseNode, 'type' | 'data'>;
+  abstract getNodeDefinition(): Pick<BaseNode, 'type' | 'data'>;
 }
 
 // Workflow structure
 export interface Workflow {
   nodes: BaseNode[];
-  edges: Connection[]; // React Flow calls connections "edges"
+  connections: Connection[]; // Connections between nodes
 }
