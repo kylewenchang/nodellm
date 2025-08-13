@@ -21,8 +21,9 @@ export class MouseHelper {
   private transform: Transform;
   private dragThreshold: number;
 
-  // Performance optimization
-  private throttledMouseMove: (e: MouseEvent) => void;
+  // Performance optimization with RAF
+  private rafId: number | null = null;
+  private pendingMouseEvent: MouseEvent | null = null;
 
   constructor(
     canvasElement: HTMLElement,
@@ -52,20 +53,13 @@ export class MouseHelper {
       },
     };
 
-    // Throttle mouse move based on settings
-    const settings = settingsManager.getSettings();
-    const throttleMs = settings.performance.enableThrottling ? settings.performance.throttleMs : 0;
-    
-    this.throttledMouseMove = this.throttle(
-      this.handleMouseMove.bind(this),
-      throttleMs
-    );
+    // RAF-based mouse move scheduling
+    this.scheduleMouseMove = this.scheduleMouseMove.bind(this);
 
     this.bindEvents();
     
     logMouse('MouseHelper initialized', { 
-      dragThreshold, 
-      throttleMs 
+      dragThreshold 
     });
   }
 
@@ -86,6 +80,10 @@ export class MouseHelper {
 
   destroy(): void {
     this.unbindEvents();
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
     logMouse('MouseHelper destroyed');
   }
 
@@ -94,7 +92,7 @@ export class MouseHelper {
   private bindEvents(): void {
     // Mouse events
     this.canvasElement.addEventListener('mousedown', this.handleMouseDown.bind(this));
-    document.addEventListener('mousemove', this.throttledMouseMove);
+    document.addEventListener('mousemove', this.scheduleMouseMove);
     document.addEventListener('mouseup', this.handleMouseUp.bind(this));
     
     // Keyboard events for modifier keys
@@ -114,7 +112,7 @@ export class MouseHelper {
 
   private unbindEvents(): void {
     this.canvasElement.removeEventListener('mousedown', this.handleMouseDown.bind(this));
-    document.removeEventListener('mousemove', this.throttledMouseMove);
+    document.removeEventListener('mousemove', this.scheduleMouseMove);
     document.removeEventListener('mouseup', this.handleMouseUp.bind(this));
     document.removeEventListener('keydown', this.handleKeyDown.bind(this));
     document.removeEventListener('keyup', this.handleKeyUp.bind(this));
@@ -123,6 +121,21 @@ export class MouseHelper {
     this.canvasElement.removeEventListener('mouseenter', this.handleMouseEnter.bind(this));
     this.canvasElement.removeEventListener('mouseleave', this.handleMouseLeave.bind(this));
   }
+
+  // === RAF SCHEDULING ===
+
+  private scheduleMouseMove = (e: MouseEvent): void => {
+    this.pendingMouseEvent = e;
+    if (!this.rafId) {
+      this.rafId = requestAnimationFrame(() => {
+        if (this.pendingMouseEvent) {
+          this.handleMouseMove(this.pendingMouseEvent);
+          this.pendingMouseEvent = null;
+        }
+        this.rafId = null;
+      });
+    }
+  };
 
   // === MOUSE EVENT HANDLERS ===
 
@@ -562,26 +575,4 @@ export class MouseHelper {
     this.mouseState.keys.meta = e.metaKey;
   }
 
-  private throttle<T extends (...args: any[]) => void>(func: T, delay: number): T {
-    if (delay <= 0) return func; // No throttling
-    
-    let timeoutId: NodeJS.Timeout | null = null;
-    let lastExecTime = 0;
-    
-    return ((...args: any[]) => {
-      const currentTime = Date.now();
-      
-      if (currentTime - lastExecTime > delay) {
-        func(...args);
-        lastExecTime = currentTime;
-      } else {
-        if (timeoutId) clearTimeout(timeoutId);
-        timeoutId = setTimeout(() => {
-          func(...args);
-          lastExecTime = Date.now();
-          timeoutId = null;
-        }, delay - (currentTime - lastExecTime));
-      }
-    }) as T;
-  }
 }

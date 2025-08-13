@@ -22,7 +22,6 @@ export interface AppSettings {
   };
   performance: {
     enableThrottling: boolean;
-    throttleMs: number;
   };
 }
 
@@ -46,8 +45,7 @@ const defaultSettings: AppSettings = {
     showGrid: false,
   },
   performance: {
-    enableThrottling: true,
-    throttleMs: 16, // ~60fps
+    enableThrottling: true, // Keep for potential future use
   }
 };
 

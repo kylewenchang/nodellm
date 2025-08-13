@@ -208,18 +208,8 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
       </div>
 
       <div>
-        <div className="font-medium mb-2">Throttle Interval</div>
-        <Input
-          type="number"
-          min="8"
-          max="100"
-          value={settings.performance.throttleMs}
-          onChange={(e) => updatePerformanceSetting('throttleMs', parseInt(e.target.value))}
-          className="w-20"
-          disabled={!settings.performance.enableThrottling}
-        />
-        <div className="text-xs text-muted-foreground mt-1">
-          Milliseconds (16ms ≈ 60fps, 33ms ≈ 30fps)
+        <div className="text-sm text-muted-foreground">
+          Mouse events now use requestAnimationFrame for optimal performance
         </div>
       </div>
     </div>

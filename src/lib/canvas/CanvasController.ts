@@ -521,6 +521,18 @@ export class CanvasController {
         this.pan(interaction.delta);
         break;
 
+      case 'canvas-drag-start':
+        // Start panning operation
+        break;
+
+      case 'canvas-drag-end':
+        // End panning operation
+        break;
+
+      case 'connection-drag-start':
+        this.startConnection(interaction.sourceNodeId, interaction.sourcePortId, interaction.startPosition);
+        break;
+
       case 'key-select-all':
         this.selectNodes(this.state.nodes.map(n => n.id));
         break;
