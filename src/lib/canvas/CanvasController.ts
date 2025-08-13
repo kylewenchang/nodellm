@@ -193,7 +193,7 @@ export class CanvasController {
       snapToGrid: this.config.snapToGrid,
     };
 
-    console.group(`🚀 Drag Operation: ${nodeIds.length} node(s) (${nodeIds[0]?.slice(0, 8)})`);
+    console.groupCollapsed(`🚀 Drag Operation: ${nodeIds.length} node(s) (${nodeIds[0]?.slice(0, 8)})`);
     console.log('📍 Started at', startPosition);
   }
 
@@ -218,6 +218,8 @@ export class CanvasController {
       delta
     );
 
+    // Raw coordinate logging for detailed tracking
+    console.log('↔️ Move to', this.state.interaction.dragOperation.currentPosition, 'delta:', delta);
     this.render();
   }
 

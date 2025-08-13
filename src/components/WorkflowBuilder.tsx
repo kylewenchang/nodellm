@@ -29,8 +29,6 @@ interface NodeDefinition {
   category: 'input' | 'output' | 'transform' | 'ai';
 }
 
-// Import checks - TextInputNodeExecutor should be available
-console.log('🔍 Import check - TextInputNodeExecutor available:', !!TextInputNodeExecutor);
 
 const NODE_DEFINITIONS: NodeDefinition[] = [
   {

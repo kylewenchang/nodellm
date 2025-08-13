@@ -191,8 +191,6 @@ export class MouseHelper {
   private handleMouseMove(e: MouseEvent): void {
     if (!this.mouseState.isDown) return;
     
-    logPerformance('mousemove start');
-    
     this.updateKeyState(e);
     const canvasPos = this.screenToCanvas(e);
     const previousPos = this.mouseState.currentPosition;
@@ -263,8 +261,6 @@ export class MouseHelper {
         }
       }
     }
-    
-    logPerformance('mousemove end');
   }
 
   private handleMouseUp(e: MouseEvent): void {
