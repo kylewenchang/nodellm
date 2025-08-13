@@ -1,13 +1,16 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
-import { BaseNode, Workflow } from '@/lib/types';
+import React, { useState, useRef, useEffect, useReducer } from 'react';
+import { BaseNode, Workflow, NodeExecutor } from '@/lib/types';
 import { ExecutionEngine } from '@/lib/ExecutionEngine';
 import { TextInputNodeExecutor } from '@/lib/nodes/TextInputNode';
 import { TextOutputNodeExecutor } from '@/lib/nodes/TextOutputNode';
 import { TextNodeExecutor } from '@/lib/nodes/TextNode';
 import { CombineNodeExecutor } from '@/lib/nodes/CombineNode';
 import { OllamaNodeExecutor } from '@/lib/nodes/OllamaNode';
+import { CanvasController } from '@/lib/canvas/CanvasController';
+import { MouseHelper } from '@/lib/canvas/MouseHelper';
+import { settingsManager } from '@/lib/settings';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -15,22 +18,26 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Settings, Play, Trash2, Plus, Sun, Moon, Brain, Type, Combine, MessageSquare } from 'lucide-react';
 import { useTheme } from '@/components/theme-provider';
+import { SettingsPanel } from '@/components/SettingsPanel';
 
 interface NodeDefinition {
   type: string;
   label: string;
   description: string;
-  executor: any;
+  createExecutor: () => NodeExecutor;
   icon: React.ComponentType<{ className?: string }>;
   category: 'input' | 'output' | 'transform' | 'ai';
 }
+
+// Import checks - TextInputNodeExecutor should be available
+console.log('🔍 Import check - TextInputNodeExecutor available:', !!TextInputNodeExecutor);
 
 const NODE_DEFINITIONS: NodeDefinition[] = [
   {
     type: 'text-input',
     label: 'Text Input',
     description: 'Static text input',
-    executor: TextInputNodeExecutor,
+    createExecutor: () => new TextInputNodeExecutor(),
     icon: Type,
     category: 'input'
   },
@@ -38,7 +45,7 @@ const NODE_DEFINITIONS: NodeDefinition[] = [
     type: 'text-output',
     label: 'Text Output',
     description: 'Display text results',
-    executor: TextOutputNodeExecutor,
+    createExecutor: () => new TextOutputNodeExecutor(),
     icon: MessageSquare,
     category: 'output'
   },
@@ -46,7 +53,7 @@ const NODE_DEFINITIONS: NodeDefinition[] = [
     type: 'text',
     label: 'Text Node',
     description: 'Unified text input/output node',
-    executor: TextNodeExecutor,
+    createExecutor: () => new TextNodeExecutor(),
     icon: Type,
     category: 'input'
   },
@@ -54,7 +61,7 @@ const NODE_DEFINITIONS: NodeDefinition[] = [
     type: 'combine',
     label: 'Combine Text',
     description: 'Merge multiple text inputs',
-    executor: CombineNodeExecutor,
+    createExecutor: () => new CombineNodeExecutor(),
     icon: Combine,
     category: 'transform'
   },
@@ -62,25 +69,111 @@ const NODE_DEFINITIONS: NodeDefinition[] = [
     type: 'ollama',
     label: 'Ollama AI',
     description: 'Local AI model processing',
-    executor: OllamaNodeExecutor,
+    createExecutor: () => new OllamaNodeExecutor(),
     icon: Brain,
     category: 'ai'
   }
 ];
 
 export default function WorkflowBuilder() {
-  const [workflow, setWorkflow] = useState<Workflow>({ nodes: [], connections: [] });
+  const [canvasController] = useState(() => new CanvasController());
+  const [, forceRender] = useReducer(x => x + 1, 0);
   const [selectedNode, setSelectedNode] = useState<BaseNode | null>(null);
   const [executionResults, setExecutionResults] = useState<Map<string, any> | null>(null);
   const [isExecuting, setIsExecuting] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const mouseHelperRef = useRef<MouseHelper | null>(null);
   const { theme, setTheme } = useTheme();
+
+  // Get current state from canvas controller
+  const canvasState = canvasController.getState();
+  const workflow = canvasController.getWorkflow();
+  
+  // Update mouse helper whenever state changes (after any render)
+  useEffect(() => {
+    if (mouseHelperRef.current) {
+      mouseHelperRef.current.updateNodes(canvasState.nodes);
+    }
+  });
+
+  // Initialize canvas controller and mouse helper
+  useEffect(() => {
+    if (!canvasRef.current) return;
+
+    // Set up render callback
+    canvasController.setRenderCallback(() => {
+      forceRender();
+      // Update selected node if it's been modified
+      if (selectedNode) {
+        const updatedNode = canvasState.nodes.find(n => n.id === selectedNode.id);
+        if (updatedNode) {
+          setSelectedNode(updatedNode);
+        }
+      }
+    });
+
+    // Set canvas bounds
+    const rect = canvasRef.current.getBoundingClientRect();
+    canvasController.setViewportBounds({
+      x: 0,
+      y: 0,
+      width: rect.width,
+      height: rect.height,
+    });
+
+    // Initialize mouse helper
+    const settings = settingsManager.getSettings();
+    const transform = {
+      zoom: canvasState.viewport.zoom,
+      pan: canvasState.viewport.pan,
+      screenToCanvas: (screenPoint: { x: number; y: number }) => ({
+        x: (screenPoint.x - canvasState.viewport.pan.x) / canvasState.viewport.zoom,
+        y: (screenPoint.y - canvasState.viewport.pan.y) / canvasState.viewport.zoom,
+      }),
+      canvasToScreen: (canvasPoint: { x: number; y: number }) => ({
+        x: canvasPoint.x * canvasState.viewport.zoom + canvasState.viewport.pan.x,
+        y: canvasPoint.y * canvasState.viewport.zoom + canvasState.viewport.pan.y,
+      }),
+      scaleValue: (value: number) => value * canvasState.viewport.zoom,
+    };
+
+    const mouseHelper = new MouseHelper(
+      canvasRef.current,
+      (interaction) => {
+        // Only log significant interactions to reduce noise
+        if (!interaction.type.includes('move') && !interaction.type.includes('update')) {
+          const nodeId = (interaction as any).nodeId || (interaction as any).nodeIds?.[0];
+          console.log('🖱️', interaction.type, nodeId ? `(${nodeId.slice(0, 8)})` : '');
+        }
+        canvasController.handleInteraction(interaction);
+      },
+      transform,
+      settings.canvas.snapToGrid ? settings.canvas.gridSize : 5
+    );
+
+    mouseHelper.updateNodes(canvasState.nodes);
+    mouseHelperRef.current = mouseHelper;
+    
+    console.log('🎯 MouseHelper initialized with', canvasState.nodes.length, 'nodes');
+
+    return () => {
+      mouseHelper.destroy();
+      mouseHelperRef.current = null;
+    };
+  }, [canvasController]);
 
   const generateId = () => Math.random().toString(36).substr(2, 9);
 
   const createNodeFromDefinition = (definition: NodeDefinition, x: number, y: number): BaseNode => {
-    const executor = new definition.executor();
+    console.log('🔍 Creating node:', definition.type, 'with createExecutor type:', typeof definition.createExecutor);
+    
+    if (typeof definition.createExecutor !== 'function') {
+      console.error('❌ createExecutor is not a function:', definition);
+      throw new Error(`Invalid node definition for ${definition.type}: createExecutor is not a function`);
+    }
+    
+    const executor = definition.createExecutor();
     const nodeDefinition = executor.getNodeDefinition();
     
     return {
@@ -94,27 +187,80 @@ export default function WorkflowBuilder() {
     };
   };
 
+  const handleNodeCreate = (definition: NodeDefinition) => {
+    // Create node at center of canvas
+    const rect = canvasRef.current?.getBoundingClientRect();
+    const centerX = rect ? rect.width / 2 : 400;
+    const centerY = rect ? rect.height / 2 : 300;
+    
+    const node = createNodeFromDefinition(definition, centerX, centerY);
+    canvasController.addNode(node);
+  };
 
   const handleNodeClick = (node: BaseNode) => {
+    console.log('🎯 Node clicked:', node.id);
     setSelectedNode(node);
+    canvasController.selectNode(node.id);
+  };
+
+  const handlePaletteDragStart = (e: React.DragEvent, template: NodeDefinition) => {
+    // Don't serialize the template - just the type, we'll look it up later
+    e.dataTransfer.setData('application/json', JSON.stringify({
+      type: 'node-template',
+      nodeType: template.type
+    }));
+    e.dataTransfer.effectAllowed = 'copy';
+  };
+
+  const handleCanvasDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  };
+
+  const handleCanvasDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    
+    try {
+      const data = JSON.parse(e.dataTransfer.getData('application/json'));
+      if (data.type === 'node-template' && data.nodeType) {
+        // Look up the template from NODE_DEFINITIONS
+        const template = NODE_DEFINITIONS.find(t => t.type === data.nodeType);
+        if (template) {
+          const rect = canvasRef.current?.getBoundingClientRect();
+          if (rect) {
+            // Get drop position relative to canvas
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            const node = createNodeFromDefinition(template, x, y);
+            canvasController.addNode(node);
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Failed to handle canvas drop:', error);
+    }
   };
 
   const updateNodeConfig = (nodeId: string, config: any) => {
-    setWorkflow(prev => ({
-      ...prev,
-      nodes: prev.nodes.map(node => 
-        node.id === nodeId 
-          ? { ...node, data: { ...node.data, config: { ...node.data.config, ...config } } }
-          : node
-      )
-    }));
+    const currentNode = canvasState.nodes.find(n => n.id === nodeId);
+    if (currentNode) {
+      const updatedNode = {
+        ...currentNode,
+        data: {
+          ...currentNode.data,
+          config: {
+            ...currentNode.data.config,
+            ...config
+          }
+        }
+      };
+      canvasController.updateNode(nodeId, updatedNode);
+    }
   };
 
   const deleteNode = (nodeId: string) => {
-    setWorkflow(prev => ({
-      nodes: prev.nodes.filter(node => node.id !== nodeId),
-      connections: prev.connections.filter(connection => connection.source !== nodeId && connection.target !== nodeId)
-    }));
+    canvasController.removeNode(nodeId);
     if (selectedNode?.id === nodeId) {
       setSelectedNode(null);
     }
@@ -145,7 +291,7 @@ export default function WorkflowBuilder() {
   };
 
   const clearWorkflow = () => {
-    setWorkflow({ nodes: [], connections: [] });
+    canvasController.setWorkflow({ nodes: [], connections: [] });
     setSelectedNode(null);
     setExecutionResults(null);
   };
@@ -190,6 +336,9 @@ export default function WorkflowBuilder() {
                       <Card
                         key={template.type}
                         className="cursor-pointer hover:bg-accent transition-colors group"
+                        draggable
+                        onClick={() => handleNodeCreate(template)}
+                        onDragStart={(e) => handlePaletteDragStart(e, template)}
                       >
                         <CardContent className="p-3">
                           <div className="flex items-center gap-2">
@@ -235,13 +384,43 @@ export default function WorkflowBuilder() {
         <div
           ref={canvasRef}
           className="flex-1 relative bg-muted/20 overflow-hidden"
+          style={{ cursor: canvasState.interaction.dragOperation ? 'grabbing' : 'default' }}
+          onDragOver={handleCanvasDragOver}
+          onDrop={handleCanvasDrop}
         >
+          {/* Grid background (if enabled) */}
+          {settingsManager.getSettings().canvas.showGrid && (
+            <div
+              className="absolute inset-0 opacity-20"
+              style={{
+                backgroundImage: `
+                  linear-gradient(to right, #000 1px, transparent 1px),
+                  linear-gradient(to bottom, #000 1px, transparent 1px)
+                `,
+                backgroundSize: `${settingsManager.getSettings().canvas.gridSize}px ${settingsManager.getSettings().canvas.gridSize}px`,
+              }}
+            />
+          )}
+          
+          {/* Selection Box */}
+          {canvasState.interaction.selectionBox && (
+            <div
+              className="absolute border-2 border-primary bg-primary/10 pointer-events-none"
+              style={{
+                left: canvasState.interaction.selectionBox.x,
+                top: canvasState.interaction.selectionBox.y,
+                width: canvasState.interaction.selectionBox.width,
+                height: canvasState.interaction.selectionBox.height,
+              }}
+            />
+          )}
+
           {workflow.nodes.length === 0 && (
-            <div className="absolute inset-0 flex items-center justify-center">
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
               <div className="text-center text-muted-foreground">
                 <Plus className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                <p className="text-lg">Canvas ready for new drag system</p>
-                <p className="text-sm mt-2">New mouse/drag handlers will be implemented here</p>
+                <p className="text-lg">Click nodes in the palette to add them</p>
+                <p className="text-sm mt-2">Drag nodes to move, click to select</p>
               </div>
             </div>
           )}
@@ -250,21 +429,27 @@ export default function WorkflowBuilder() {
           {workflow.nodes.map((node) => {
             const template = NODE_DEFINITIONS.find(t => t.type === node.type);
             const Icon = template?.icon || Type;
+            const isSelected = canvasState.interaction.selectedNodes.includes(node.id);
+            const isDragging = canvasState.interaction.dragOperation?.nodeIds.includes(node.id);
             
             return (
               <Card
                 key={node.id}
-                className={`absolute cursor-pointer min-w-48 transition-all ${
-                  selectedNode?.id === node.id 
+                className={`absolute cursor-pointer min-w-48 transition-all select-none ${
+                  isSelected
                     ? 'ring-2 ring-primary shadow-lg' 
                     : 'hover:shadow-md'
+                } ${
+                  isDragging ? 'z-50' : 'z-10'
                 }`}
                 style={{
                   left: node.position.x,
                   top: node.position.y,
-                  transform: 'translate(-50%, -50%)'
+                  transform: 'translate(-50%, -50%)',
+                  transition: isDragging ? 'none' : 'transform 0.2s ease',
+                  pointerEvents: 'auto', // Ensure mouse events can reach this element
                 }}
-                onClick={() => handleNodeClick(node)}
+                data-node-id={node.id} // Add data attribute for hit testing
               >
                 <CardHeader className="pb-2">
                   <div className="flex items-center gap-2">
@@ -536,142 +721,4 @@ function NodeConfigForm({ node, onConfigChange }: NodeConfigFormProps) {
         </Card>
       );
   }
-}
-
-interface SettingsPanelProps {
-  onClose: () => void;
-}
-
-function SettingsPanel({ onClose }: SettingsPanelProps) {
-  const [testResults, setTestResults] = useState<string>('');
-  const [isLoading, setIsLoading] = useState(false);
-
-  const runTest = async (testType: 'simple' | 'combine' | 'textnode' | 'ollama' | 'dynamic-ports') => {
-    setIsLoading(true);
-    setTestResults(`Running ${testType} workflow test...\n`);
-    
-    try {
-      const { testSimpleWorkflow, testCombineWorkflow, testOllamaWorkflow, testTextNodeWorkflow } = await import('@/lib/test-workflow');
-      const { testDynamicPorts } = await import('@/lib/test-dynamic-ports');
-      
-      // Capture console output
-      const originalLog = console.log;
-      const originalError = console.error;
-      let output = '';
-      
-      console.log = (...args) => {
-        output += args.join(' ') + '\n';
-        originalLog(...args);
-      };
-      
-      console.error = (...args) => {
-        output += 'ERROR: ' + args.join(' ') + '\n';
-        originalError(...args);
-      };
-
-      if (testType === 'simple') {
-        await testSimpleWorkflow();
-      } else if (testType === 'combine') {
-        await testCombineWorkflow();
-      } else if (testType === 'textnode') {
-        await testTextNodeWorkflow();
-      } else if (testType === 'dynamic-ports') {
-        await testDynamicPorts();
-      } else {
-        await testOllamaWorkflow();
-      }
-      
-      // Restore console
-      console.log = originalLog;
-      console.error = originalError;
-      
-      setTestResults(output + '\n✅ Test completed successfully!');
-    } catch (error) {
-      setTestResults(prev => prev + '\n❌ Test failed: ' + String(error));
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <Card className="w-[600px] max-h-[80vh] overflow-hidden">
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>Developer Settings</CardTitle>
-            <Button variant="ghost" size="icon" onClick={onClose}>
-              ✕
-            </Button>
-          </div>
-          <CardDescription>
-            Test the node execution engine and workflow functionality
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              onClick={() => runTest('simple')}
-              disabled={isLoading}
-              variant="outline"
-              size="sm"
-            >
-              Simple Test
-            </Button>
-            <Button
-              onClick={() => runTest('combine')}
-              disabled={isLoading}
-              variant="outline"
-              size="sm"
-            >
-              Combine Test
-            </Button>
-            <Button
-              onClick={() => runTest('textnode')}
-              disabled={isLoading}
-              variant="outline"
-              size="sm"
-            >
-              TextNode Test
-            </Button>
-            <Button
-              onClick={() => runTest('ollama')}
-              disabled={isLoading}
-              variant="outline"
-              size="sm"
-            >
-              Ollama Test
-            </Button>
-            <Button
-              onClick={() => runTest('dynamic-ports')}
-              disabled={isLoading}
-              variant="outline"
-              size="sm"
-            >
-              Dynamic Ports
-            </Button>
-          </div>
-
-          {testResults && (
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm">Test Output</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <pre className="text-xs whitespace-pre-wrap max-h-60 overflow-y-auto bg-muted p-2 rounded">
-                  {testResults}
-                </pre>
-              </CardContent>
-            </Card>
-          )}
-          
-          <div className="text-xs text-muted-foreground space-y-1">
-            <p><strong>Simple Test:</strong> TextInput → TextOutput</p>
-            <p><strong>Combine Test:</strong> TextInput1 + TextInput2 → CombineNode → TextOutput</p>
-            <p><strong>Ollama Test:</strong> TextInput → OllamaAI → TextOutput (requires Ollama running)</p>
-            <p><strong>Dynamic Ports:</strong> Tests adding/removing ports on nodes and execution</p>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  );
 }

@@ -1,0 +1,591 @@
+// MouseHelper - Lightweight event translator for the hybrid architecture
+// Converts raw mouse events to clean Interaction objects
+
+import { settingsManager, logMouse, logPerformance } from '../settings';
+import {
+  Interaction,
+  Point,
+  MouseState,
+  Transform,
+  HitTestResult,
+  PortInfo,
+  pointUtils,
+} from './types';
+import { BaseNode } from '../types';
+
+export class MouseHelper {
+  private canvasElement: HTMLElement;
+  private onInteraction: (interaction: Interaction) => void;
+  private mouseState: MouseState;
+  private nodes: BaseNode[] = [];
+  private transform: Transform;
+  private dragThreshold: number;
+
+  // Performance optimization
+  private throttledMouseMove: (e: MouseEvent) => void;
+
+  constructor(
+    canvasElement: HTMLElement,
+    onInteraction: (interaction: Interaction) => void,
+    transform: Transform,
+    dragThreshold: number = 5
+  ) {
+    this.canvasElement = canvasElement;
+    this.onInteraction = onInteraction;
+    this.transform = transform;
+    this.dragThreshold = dragThreshold;
+
+    this.mouseState = {
+      isDown: false,
+      button: -1,
+      startPosition: null,
+      currentPosition: null,
+      dragThreshold,
+      isDragging: false,
+      dragType: null,
+      dragNodeId: null,
+      keys: {
+        ctrl: false,
+        shift: false,
+        alt: false,
+        meta: false,
+      },
+    };
+
+    // Throttle mouse move based on settings
+    const settings = settingsManager.getSettings();
+    const throttleMs = settings.performance.enableThrottling ? settings.performance.throttleMs : 0;
+    
+    this.throttledMouseMove = this.throttle(
+      this.handleMouseMove.bind(this),
+      throttleMs
+    );
+
+    this.bindEvents();
+    
+    logMouse('MouseHelper initialized', { 
+      dragThreshold, 
+      throttleMs 
+    });
+  }
+
+  // === PUBLIC API ===
+
+  updateNodes(nodes: BaseNode[]): void {
+    this.nodes = [...nodes];
+  }
+
+  updateTransform(transform: Transform): void {
+    this.transform = transform;
+  }
+
+  updateDragThreshold(threshold: number): void {
+    this.dragThreshold = threshold;
+    this.mouseState.dragThreshold = threshold;
+  }
+
+  destroy(): void {
+    this.unbindEvents();
+    logMouse('MouseHelper destroyed');
+  }
+
+  // === EVENT BINDING ===
+
+  private bindEvents(): void {
+    // Mouse events
+    this.canvasElement.addEventListener('mousedown', this.handleMouseDown.bind(this));
+    document.addEventListener('mousemove', this.throttledMouseMove);
+    document.addEventListener('mouseup', this.handleMouseUp.bind(this));
+    
+    // Keyboard events for modifier keys
+    document.addEventListener('keydown', this.handleKeyDown.bind(this));
+    document.addEventListener('keyup', this.handleKeyUp.bind(this));
+    
+    // Wheel events for zooming
+    this.canvasElement.addEventListener('wheel', this.handleWheel.bind(this), { passive: false });
+    
+    // Context menu prevention
+    this.canvasElement.addEventListener('contextmenu', this.handleContextMenu.bind(this));
+    
+    // Focus management
+    this.canvasElement.addEventListener('mouseenter', this.handleMouseEnter.bind(this));
+    this.canvasElement.addEventListener('mouseleave', this.handleMouseLeave.bind(this));
+  }
+
+  private unbindEvents(): void {
+    this.canvasElement.removeEventListener('mousedown', this.handleMouseDown.bind(this));
+    document.removeEventListener('mousemove', this.throttledMouseMove);
+    document.removeEventListener('mouseup', this.handleMouseUp.bind(this));
+    document.removeEventListener('keydown', this.handleKeyDown.bind(this));
+    document.removeEventListener('keyup', this.handleKeyUp.bind(this));
+    this.canvasElement.removeEventListener('wheel', this.handleWheel.bind(this));
+    this.canvasElement.removeEventListener('contextmenu', this.handleContextMenu.bind(this));
+    this.canvasElement.removeEventListener('mouseenter', this.handleMouseEnter.bind(this));
+    this.canvasElement.removeEventListener('mouseleave', this.handleMouseLeave.bind(this));
+  }
+
+  // === MOUSE EVENT HANDLERS ===
+
+  private handleMouseDown(e: MouseEvent): void {
+    logPerformance('mousedown start');
+    
+    this.updateKeyState(e);
+    const canvasPos = this.screenToCanvas(e);
+    
+    this.mouseState.isDown = true;
+    this.mouseState.button = e.button;
+    this.mouseState.startPosition = canvasPos;
+    this.mouseState.currentPosition = canvasPos;
+    this.mouseState.isDragging = false;
+
+    logMouse('Mouse down', { 
+      button: e.button, 
+      position: canvasPos, 
+      keys: this.mouseState.keys 
+    });
+
+    // Hit testing
+    const hitResult = this.hitTest(canvasPos);
+    
+    switch (hitResult.type) {
+      case 'port':
+        e.preventDefault();
+        this.onInteraction({
+          type: 'port-click',
+          nodeId: hitResult.portInfo!.nodeId,
+          portId: hitResult.portInfo!.portId,
+          portType: hitResult.portInfo!.type,
+          position: canvasPos,
+        });
+        break;
+
+      case 'node':
+        e.preventDefault();
+        this.onInteraction({
+          type: 'node-click',
+          nodeId: hitResult.nodeId!,
+          position: canvasPos,
+          additive: this.mouseState.keys.ctrl || this.mouseState.keys.meta,
+        });
+        break;
+
+      case 'canvas':
+        if (e.button === 0) { // Left click
+          this.onInteraction({
+            type: 'selection-box-start',
+            position: canvasPos,
+          });
+        } else if (e.button === 1) { // Middle click - pan
+          e.preventDefault();
+          this.onInteraction({
+            type: 'canvas-drag-start',
+            startPosition: canvasPos,
+          });
+        }
+        break;
+    }
+    
+    logPerformance('mousedown end');
+  }
+
+  private handleMouseMove(e: MouseEvent): void {
+    if (!this.mouseState.isDown) return;
+    
+    logPerformance('mousemove start');
+    
+    this.updateKeyState(e);
+    const canvasPos = this.screenToCanvas(e);
+    const previousPos = this.mouseState.currentPosition;
+    this.mouseState.currentPosition = canvasPos;
+
+    if (!this.mouseState.isDragging && this.mouseState.startPosition) {
+      const distance = pointUtils.distance(this.mouseState.startPosition, canvasPos);
+      
+      if (distance > this.dragThreshold) {
+        this.mouseState.isDragging = true;
+        logMouse('Drag threshold exceeded, starting drag', { distance, threshold: this.dragThreshold });
+        
+        // Start appropriate drag operation based on what was initially clicked
+        const hitResult = this.hitTest(this.mouseState.startPosition);
+        
+        if (hitResult.type === 'node') {
+          this.mouseState.dragType = 'node';
+          this.mouseState.dragNodeId = hitResult.nodeId!;
+          this.onInteraction({
+            type: 'node-drag-start',
+            nodeIds: [hitResult.nodeId!], // Controller will handle multiple selected nodes
+            startPosition: this.mouseState.startPosition,
+          });
+        } else if (hitResult.type === 'port') {
+          this.mouseState.dragType = 'port';
+          this.onInteraction({
+            type: 'connection-drag-start',
+            sourceNodeId: hitResult.portInfo!.nodeId,
+            sourcePortId: hitResult.portInfo!.portId,
+            startPosition: this.mouseState.startPosition,
+          });
+        } else {
+          this.mouseState.dragType = 'canvas';
+        }
+      }
+    }
+
+    if (this.mouseState.isDragging && this.mouseState.startPosition && previousPos) {
+      const delta = pointUtils.subtract(canvasPos, this.mouseState.startPosition);
+      
+      // Use the remembered drag type instead of re-testing hit
+      if (this.mouseState.dragType === 'node' && this.mouseState.dragNodeId) {
+        this.onInteraction({
+          type: 'node-drag-move',
+          nodeIds: [this.mouseState.dragNodeId],
+          delta,
+          currentPosition: canvasPos,
+        });
+      } else if (this.mouseState.dragType === 'port') {
+        // Check if we're over a valid drop target
+        this.onInteraction({
+          type: 'connection-drag-move',
+          currentPosition: canvasPos,
+        });
+      } else if (this.mouseState.dragType === 'canvas') {
+        if (this.mouseState.button === 0) { // Left drag - selection box
+          this.onInteraction({
+            type: 'selection-box-update',
+            startPosition: this.mouseState.startPosition,
+            currentPosition: canvasPos,
+          });
+        } else if (this.mouseState.button === 1) { // Middle drag - pan
+          const moveDelta = pointUtils.subtract(canvasPos, previousPos);
+          this.onInteraction({
+            type: 'canvas-drag-move',
+            delta: moveDelta,
+          });
+        }
+      }
+    }
+    
+    logPerformance('mousemove end');
+  }
+
+  private handleMouseUp(e: MouseEvent): void {
+    if (!this.mouseState.isDown) return;
+    
+    logPerformance('mouseup start');
+    
+    this.updateKeyState(e);
+    const canvasPos = this.screenToCanvas(e);
+    
+    logMouse('Mouse up', { 
+      button: e.button, 
+      position: canvasPos, 
+      wasDragging: this.mouseState.isDragging 
+    });
+
+    if (this.mouseState.isDragging && this.mouseState.startPosition) {
+      // Use the remembered drag type instead of re-testing hit
+      if (this.mouseState.dragType === 'node' && this.mouseState.dragNodeId) {
+        this.onInteraction({
+          type: 'node-drag-end',
+          nodeIds: [this.mouseState.dragNodeId],
+          finalPosition: canvasPos,
+        });
+      } else if (this.mouseState.dragType === 'port') {
+        // Check if we're dropping on a valid target
+        const currentHit = this.hitTest(canvasPos);
+        if (currentHit.type === 'port') {
+          this.onInteraction({
+            type: 'connection-drag-end',
+            targetNodeId: currentHit.portInfo!.nodeId,
+            targetPortId: currentHit.portInfo!.portId,
+            position: canvasPos,
+          });
+        } else {
+          this.onInteraction({
+            type: 'connection-drag-end',
+            position: canvasPos,
+          });
+        }
+      } else if (this.mouseState.dragType === 'canvas') {
+        if (this.mouseState.button === 0) { // Left drag end - selection box
+          this.onInteraction({
+            type: 'selection-box-end',
+            area: {
+              x: Math.min(this.mouseState.startPosition.x, canvasPos.x),
+              y: Math.min(this.mouseState.startPosition.y, canvasPos.y),
+              width: Math.abs(canvasPos.x - this.mouseState.startPosition.x),
+              height: Math.abs(canvasPos.y - this.mouseState.startPosition.y),
+            },
+          });
+        } else if (this.mouseState.button === 1) { // Middle drag end - pan
+          this.onInteraction({
+            type: 'canvas-drag-end',
+            finalPosition: canvasPos,
+          });
+        }
+      }
+    } else if (!this.mouseState.isDragging) {
+      // Simple click without drag
+      const hitResult = this.hitTest(canvasPos);
+      if (hitResult.type === 'canvas') {
+        this.onInteraction({
+          type: 'canvas-click',
+          position: canvasPos,
+        });
+      }
+    }
+
+    // Reset mouse state
+    this.mouseState.isDown = false;
+    this.mouseState.button = -1;
+    this.mouseState.startPosition = null;
+    this.mouseState.currentPosition = null;
+    this.mouseState.isDragging = false;
+    this.mouseState.dragType = null;
+    this.mouseState.dragNodeId = null;
+    
+    logPerformance('mouseup end');
+  }
+
+  // === KEYBOARD EVENT HANDLERS ===
+
+  private handleKeyDown(e: KeyboardEvent): void {
+    this.updateKeyStateFromKeyboard(e);
+    
+    // Handle special keys
+    switch (e.key) {
+      case 'Delete':
+      case 'Backspace':
+        e.preventDefault();
+        this.onInteraction({
+          type: 'key-delete',
+          selectedNodes: [], // Controller will provide the actual selected nodes
+        });
+        break;
+        
+      case 'Escape':
+        e.preventDefault();
+        this.onInteraction({
+          type: 'key-escape',
+        });
+        break;
+        
+      case 'a':
+      case 'A':
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          this.onInteraction({
+            type: 'key-select-all',
+          });
+        }
+        break;
+    }
+  }
+
+  private handleKeyUp(e: KeyboardEvent): void {
+    this.updateKeyStateFromKeyboard(e);
+  }
+
+  // === OTHER EVENT HANDLERS ===
+
+  private handleWheel(e: WheelEvent): void {
+    e.preventDefault();
+    
+    const canvasPos = this.screenToCanvas(e);
+    const delta = -e.deltaY * 0.001; // Normalize wheel delta
+    
+    logMouse('Wheel event', { delta, center: canvasPos });
+    
+    this.onInteraction({
+      type: 'canvas-zoom',
+      delta,
+      center: canvasPos,
+    });
+  }
+
+  private handleContextMenu(e: MouseEvent): void {
+    e.preventDefault(); // Prevent browser context menu
+  }
+
+  private handleMouseEnter(e: MouseEvent): void {
+    // Could be used for cursor management
+  }
+
+  private handleMouseLeave(e: MouseEvent): void {
+    // Cancel any ongoing operations when mouse leaves canvas
+    if (this.mouseState.isDragging) {
+      logMouse('Mouse left canvas during drag, cancelling operations');
+      this.onInteraction({ type: 'key-escape' });
+    }
+  }
+
+  // === COORDINATE TRANSFORMATION ===
+
+  private screenToCanvas(e: MouseEvent): Point {
+    const rect = this.canvasElement.getBoundingClientRect();
+    const screenPoint: Point = {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+    };
+    
+    return this.transform.screenToCanvas(screenPoint);
+  }
+
+  // === HIT TESTING ===
+
+  private hitTest(position: Point): HitTestResult {
+    // Test ports first (smaller targets, higher priority)
+    for (const node of this.nodes) {
+      const portHit = this.testNodePorts(node, position);
+      if (portHit) {
+        return {
+          type: 'port',
+          portInfo: portHit,
+          position,
+        };
+      }
+    }
+    
+    // Test nodes
+    for (const node of this.nodes) {
+      if (this.testNodeBounds(node, position)) {
+        return {
+          type: 'node',
+          nodeId: node.id,
+          position,
+        };
+      }
+    }
+    
+    // Default to canvas
+    return {
+      type: 'canvas',
+      position,
+    };
+  }
+
+  private testNodeBounds(node: BaseNode, position: Point): boolean {
+    // Convert canvas position back to screen coordinates for DOM hit testing
+    const screenPos = this.transform.canvasToScreen(position);
+    const canvasRect = this.canvasElement.getBoundingClientRect();
+    
+    const elements = document.elementsFromPoint(
+      screenPos.x + canvasRect.left,
+      screenPos.y + canvasRect.top
+    );
+    
+    for (const element of elements) {
+      const nodeId = (element as HTMLElement).getAttribute('data-node-id') || 
+                    (element.closest('[data-node-id]') as HTMLElement)?.getAttribute('data-node-id');
+      if (nodeId === node.id) {
+        return true;
+      }
+    }
+    
+    return false;
+  }
+
+  private testNodePorts(node: BaseNode, position: Point): PortInfo | null {
+    // Test input ports (left side)
+    for (let i = 0; i < node.data.inputPorts.length; i++) {
+      const port = node.data.inputPorts[i];
+      const portPos = this.getPortPosition(node, port.id, 'input', i);
+      const distance = pointUtils.distance(position, portPos);
+      
+      if (distance <= 8) { // Port hit radius
+        return {
+          nodeId: node.id,
+          portId: port.id,
+          type: 'input',
+          position: portPos,
+          bounds: {
+            x: portPos.x - 8,
+            y: portPos.y - 8,
+            width: 16,
+            height: 16,
+          },
+        };
+      }
+    }
+    
+    // Test output ports (right side)
+    for (let i = 0; i < node.data.outputPorts.length; i++) {
+      const port = node.data.outputPorts[i];
+      const portPos = this.getPortPosition(node, port.id, 'output', i);
+      const distance = pointUtils.distance(position, portPos);
+      
+      if (distance <= 8) { // Port hit radius
+        return {
+          nodeId: node.id,
+          portId: port.id,
+          type: 'output',
+          position: portPos,
+          bounds: {
+            x: portPos.x - 8,
+            y: portPos.y - 8,
+            width: 16,
+            height: 16,
+          },
+        };
+      }
+    }
+    
+    return null;
+  }
+
+  private getPortPosition(node: BaseNode, portId: string, type: 'input' | 'output', index: number): Point {
+    // Calculate port position based on node position and port index
+    const nodeSize = { width: 200, height: 100 };
+    const portSpacing = 20;
+    
+    if (type === 'input') {
+      return {
+        x: node.position.x - nodeSize.width / 2,
+        y: node.position.y - nodeSize.height / 2 + 40 + (index * portSpacing),
+      };
+    } else {
+      return {
+        x: node.position.x + nodeSize.width / 2,
+        y: node.position.y - nodeSize.height / 2 + 40 + (index * portSpacing),
+      };
+    }
+  }
+
+  // === UTILITY METHODS ===
+
+  private updateKeyState(e: MouseEvent): void {
+    this.mouseState.keys.ctrl = e.ctrlKey;
+    this.mouseState.keys.shift = e.shiftKey;
+    this.mouseState.keys.alt = e.altKey;
+    this.mouseState.keys.meta = e.metaKey;
+  }
+
+  private updateKeyStateFromKeyboard(e: KeyboardEvent): void {
+    this.mouseState.keys.ctrl = e.ctrlKey;
+    this.mouseState.keys.shift = e.shiftKey;
+    this.mouseState.keys.alt = e.altKey;
+    this.mouseState.keys.meta = e.metaKey;
+  }
+
+  private throttle<T extends (...args: any[]) => void>(func: T, delay: number): T {
+    if (delay <= 0) return func; // No throttling
+    
+    let timeoutId: NodeJS.Timeout | null = null;
+    let lastExecTime = 0;
+    
+    return ((...args: any[]) => {
+      const currentTime = Date.now();
+      
+      if (currentTime - lastExecTime > delay) {
+        func(...args);
+        lastExecTime = currentTime;
+      } else {
+        if (timeoutId) clearTimeout(timeoutId);
+        timeoutId = setTimeout(() => {
+          func(...args);
+          lastExecTime = Date.now();
+          timeoutId = null;
+        }, delay - (currentTime - lastExecTime));
+      }
+    }) as T;
+  }
+}
