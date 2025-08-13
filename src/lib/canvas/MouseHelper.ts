@@ -141,6 +141,11 @@ export class MouseHelper {
 
   private handleMouseDown(e: MouseEvent): void {
     logPerformance('mousedown start');
+    logMouse('Mouse down', { 
+      button: e.button, 
+      position: this.screenToCanvas(e), 
+      keys: { ctrl: e.ctrlKey, shift: e.shiftKey, alt: e.altKey, meta: e.metaKey }
+    });
     
     this.updateKeyState(e);
     const canvasPos = this.screenToCanvas(e);
@@ -150,12 +155,6 @@ export class MouseHelper {
     this.mouseState.startPosition = canvasPos;
     this.mouseState.currentPosition = canvasPos;
     this.mouseState.isDragging = false;
-
-    logMouse('Mouse down', { 
-      button: e.button, 
-      position: canvasPos, 
-      keys: this.mouseState.keys 
-    });
 
     // Hit testing
     const hitResult = this.hitTest(canvasPos);
@@ -213,8 +212,8 @@ export class MouseHelper {
       const distance = pointUtils.distance(this.mouseState.startPosition, canvasPos);
       
       if (distance > this.dragThreshold) {
-        this.mouseState.isDragging = true;
         logMouse('Drag threshold exceeded, starting drag', { distance, threshold: this.dragThreshold });
+        this.mouseState.isDragging = true;
         
         // Start appropriate drag operation based on what was initially clicked
         const hitResult = this.hitTest(this.mouseState.startPosition);
@@ -280,15 +279,14 @@ export class MouseHelper {
     if (!this.mouseState.isDown) return;
     
     logPerformance('mouseup start');
+    logMouse('Mouse up', { 
+      button: e.button, 
+      position: this.screenToCanvas(e), 
+      wasDragging: this.mouseState.isDragging 
+    });
     
     this.updateKeyState(e);
     const canvasPos = this.screenToCanvas(e);
-    
-    logMouse('Mouse up', { 
-      button: e.button, 
-      position: canvasPos, 
-      wasDragging: this.mouseState.isDragging 
-    });
 
     if (this.mouseState.isDragging && this.mouseState.startPosition) {
       // Use the remembered drag type instead of re-testing hit
