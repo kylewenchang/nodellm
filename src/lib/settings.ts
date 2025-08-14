@@ -28,7 +28,7 @@ const defaultSettings: AppSettings = {
     enabled: true,
     categories: {
       rawEvents: false,
-      stateChanges: true,
+      stateChanges: false,
       performance: false,
     },
     verbosity: 'normal'

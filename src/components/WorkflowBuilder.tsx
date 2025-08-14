@@ -144,7 +144,7 @@ export default function WorkflowBuilder() {
         canvasController.handleInteraction(interaction);
       },
       transform,
-      settings.canvas.snapToGrid ? settings.canvas.gridSize : 5
+      5
     );
 
     mouseHelper.updateNodes(canvasState.nodes);

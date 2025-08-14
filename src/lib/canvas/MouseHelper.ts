@@ -1,7 +1,7 @@
 // MouseHelper - Lightweight event translator for the hybrid architecture
 // Converts raw mouse events to clean Interaction objects
 
-import { settingsManager, logMouse, logPerformance, logState } from '../settings';
+import { settingsManager, logMouse, logPerformance, logState, Logger } from '../settings';
 import {
   Interaction,
   Point,
@@ -283,7 +283,9 @@ export class MouseHelper {
   private handleMouseUp(e: MouseEvent): void {
     if (!this.mouseState.isDown) return;
     
-    logPerformance('mouseup start');
+    Logger.time('performance', 'mouseup-processing');
+    const startTime = performance.now();
+    
     logMouse('Mouse up', { 
       button: e.button, 
       position: this.screenToCanvas(e), 
@@ -355,7 +357,16 @@ export class MouseHelper {
     this.mouseState.dragType = null;
     this.mouseState.dragNodeId = null;
     
-    logPerformance('mouseup end');
+    const duration = performance.now() - startTime;
+    Logger.timeEnd('performance', 'mouseup-processing');
+    
+    if (duration > 10) { // Log slow mouse processing
+      logPerformance('Slow mouseup processing', {
+        duration: Math.round(duration * 100) / 100,
+        button: e.button,
+        wasDragging: wasDragging
+      });
+    }
   }
 
   // === KEYBOARD EVENT HANDLERS ===
@@ -445,10 +456,24 @@ export class MouseHelper {
   // === HIT TESTING ===
 
   private hitTest(position: Point): HitTestResult {
+    Logger.time('performance', 'hit-test');
+    const startTime = performance.now();
+    
     // Test ports first (smaller targets, higher priority)
     for (const node of this.nodes) {
       const portHit = this.testNodePorts(node, position);
       if (portHit) {
+        const duration = performance.now() - startTime;
+        Logger.timeEnd('performance', 'hit-test');
+        
+        if (duration > 5) { // Log slow hit tests
+          logPerformance('Slow hit test (port)', {
+            duration: Math.round(duration * 100) / 100,
+            hitType: 'port',
+            nodeCount: this.nodes.length
+          });
+        }
+        
         return {
           type: 'port',
           portInfo: portHit,
@@ -460,6 +485,17 @@ export class MouseHelper {
     // Test nodes
     for (const node of this.nodes) {
       if (this.testNodeBounds(node, position)) {
+        const duration = performance.now() - startTime;
+        Logger.timeEnd('performance', 'hit-test');
+        
+        if (duration > 5) { // Log slow hit tests
+          logPerformance('Slow hit test (node)', {
+            duration: Math.round(duration * 100) / 100,
+            hitType: 'node',
+            nodeCount: this.nodes.length
+          });
+        }
+        
         return {
           type: 'node',
           nodeId: node.id,
@@ -469,6 +505,17 @@ export class MouseHelper {
     }
     
     // Default to canvas
+    const duration = performance.now() - startTime;
+    Logger.timeEnd('performance', 'hit-test');
+    
+    if (duration > 5) { // Log slow hit tests
+      logPerformance('Slow hit test (canvas)', {
+        duration: Math.round(duration * 100) / 100,
+        hitType: 'canvas',
+        nodeCount: this.nodes.length
+      });
+    }
+    
     return {
       type: 'canvas',
       position,

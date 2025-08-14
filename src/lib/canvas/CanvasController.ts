@@ -2,7 +2,7 @@
 // Single controller with separated state management and logging integration
 
 import { BaseNode, Connection, Workflow } from '../types';
-import { settingsManager, logDrag, logState, logConnection, logViewport, logRawEvent, Logger } from '../settings';
+import { settingsManager, logDrag, logState, logConnection, logViewport, logRawEvent, logPerformance, Logger } from '../settings';
 import {
   CanvasState,
   InteractionState,
@@ -192,6 +192,8 @@ export class CanvasController {
   // === NODE DRAGGING ===
 
   startDrag(nodeIds: string[], startPosition: Point): void {
+    Logger.time('performance', 'drag-operation');
+    
     const originalPositions: Record<string, Point> = {};
     nodeIds.forEach(nodeId => {
       const node = this.state.nodes.find(n => n.id === nodeId);
@@ -276,6 +278,8 @@ export class CanvasController {
         }
       }
     });
+
+    Logger.timeEnd('performance', 'drag-operation');
 
     // End the collapsible group for drag progress
     Logger.groupEnd('stateChanges');
@@ -426,6 +430,9 @@ export class CanvasController {
   }
 
   zoom(deltaZoom: number, center: Point): void {
+    Logger.time('performance', 'viewport-zoom');
+    const startTime = performance.now();
+    
     const oldZoom = this.state.viewport.zoom;
     const newZoom = Math.max(
       this.config.minZoom,
@@ -440,16 +447,46 @@ export class CanvasController {
       this.state.viewport.zoom = newZoom;
       
       this.transform = this.createTransform();
+      
+      const duration = performance.now() - startTime;
+      Logger.timeEnd('performance', 'viewport-zoom');
+      
+      if (duration > 8) { // Log slow zoom operations
+        logPerformance('Slow zoom operation', {
+          duration: Math.round(duration * 100) / 100,
+          oldZoom: Math.round(oldZoom * 100) / 100,
+          newZoom: Math.round(newZoom * 100) / 100,
+          nodeCount: this.state.nodes.length
+        });
+      }
+      
       logViewport('Zoom changed', { oldZoom, newZoom, center, pan: this.state.viewport.pan });
       this.render();
+    } else {
+      Logger.timeEnd('performance', 'viewport-zoom');
     }
   }
 
   pan(delta: Point): void {
+    Logger.time('performance', 'viewport-pan');
+    const startTime = performance.now();
+    
     this.state.viewport.pan.x += delta.x;
     this.state.viewport.pan.y += delta.y;
     
     this.transform = this.createTransform();
+    
+    const duration = performance.now() - startTime;
+    Logger.timeEnd('performance', 'viewport-pan');
+    
+    if (duration > 5) { // Log slow pan operations
+      logPerformance('Slow pan operation', {
+        duration: Math.round(duration * 100) / 100,
+        delta: { x: Math.round(delta.x), y: Math.round(delta.y) },
+        nodeCount: this.state.nodes.length
+      });
+    }
+    
     logViewport('Pan changed', { delta, pan: this.state.viewport.pan });
     this.render();
   }
@@ -639,7 +676,21 @@ export class CanvasController {
 
   private render(): void {
     if (this.renderCallback) {
+      Logger.time('performance', 'render-cycle');
+      const startTime = performance.now();
+      
       this.renderCallback();
+      
+      const duration = performance.now() - startTime;
+      Logger.timeEnd('performance', 'render-cycle');
+      
+      if (duration > 16) { // Log slow renders (>1 frame at 60fps)
+        logPerformance('Slow render detected', {
+          duration: Math.round(duration * 100) / 100,
+          threshold: 16,
+          action: 'render'
+        });
+      }
     }
   }
 }
