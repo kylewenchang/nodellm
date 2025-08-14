@@ -136,22 +136,30 @@ export class CanvasController {
     if (additive) {
       if (!this.state.interaction.selectedNodes.includes(nodeId)) {
         this.state.interaction.selectedNodes.push(nodeId);
-            logState('Node added to selection', {
+        logState('Node added to selection', {
           summary: `Node ${nodeId.slice(0, 8)} (total: ${this.state.interaction.selectedNodes.length})`,
           nodeId: nodeId.slice(0, 8),
           nodeCount: this.state.interaction.selectedNodes.length,
           action: "added_to_selection"
         });
+        this.render();
       }
     } else {
+      // Check if node is already the only selected node
+      if (this.state.interaction.selectedNodes.length === 1 && 
+          this.state.interaction.selectedNodes[0] === nodeId) {
+        // Already selected as the only node, no need to do anything
+        return;
+      }
+      
       this.state.interaction.selectedNodes = [nodeId];
       logState('Node selected', {
-      summary: `Node ${nodeId.slice(0, 8)}`,
-      nodeId: nodeId.slice(0, 8),
-      action: "selected"
-    });
+        summary: `Node ${nodeId.slice(0, 8)}`,
+        nodeId: nodeId.slice(0, 8),
+        action: "selected"
+      });
+      this.render();
     }
-    this.render();
   }
 
   selectNodes(nodeIds: string[], additive: boolean = false): void {
@@ -161,7 +169,12 @@ export class CanvasController {
     } else {
       this.state.interaction.selectedNodes = [...nodeIds];
     }
-    logState('Multiple nodes selected', { count: nodeIds.length, additive });
+    logState(nodeIds.length === 1 ? 'Node selected' : 'Multiple nodes selected', { 
+      count: nodeIds.length, 
+      additive,
+      nodeId: nodeIds[0]?.slice(0, 8),
+      action: nodeIds.length === 1 ? "selected" : "multiple_selected"
+    });
     this.render();
   }
 

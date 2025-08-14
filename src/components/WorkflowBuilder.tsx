@@ -120,8 +120,13 @@ export default function WorkflowBuilder() {
       height: rect.height,
     });
 
-    // Initialize mouse helper
+    // Sync canvas config with current settings
     const settings = settingsManager.getSettings();
+    canvasController.updateConfig({
+      snapToGrid: settings.canvas.snapToGrid,
+      gridSize: settings.canvas.gridSize,
+      showGrid: settings.canvas.showGrid
+    });
     const transform = {
       zoom: canvasState.viewport.zoom,
       pan: canvasState.viewport.pan,
@@ -199,6 +204,10 @@ export default function WorkflowBuilder() {
     
     const node = createNodeFromDefinition(definition, centerX, centerY);
     canvasController.addNode(node);
+    
+    // Auto-select the newly created node
+    canvasController.selectNode(node.id);
+    setSelectedNode(node);
   };
 
   const handleNodeClick = (node: BaseNode) => {
@@ -238,6 +247,10 @@ export default function WorkflowBuilder() {
             
             const node = createNodeFromDefinition(template, x, y);
             canvasController.addNode(node);
+            
+            // Auto-select the newly dropped node
+            canvasController.selectNode(node.id);
+            setSelectedNode(node);
           }
         }
       }
