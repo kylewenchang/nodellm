@@ -2,7 +2,7 @@
 // Single controller with separated state management and logging integration
 
 import { BaseNode, Connection, Workflow } from '../types';
-import { settingsManager, logDrag, logState, logConnection, logViewport, Logger } from '../settings';
+import { settingsManager, logDrag, logState, logConnection, logViewport, logRawEvent, Logger } from '../settings';
 import {
   CanvasState,
   InteractionState,
@@ -193,8 +193,14 @@ export class CanvasController {
       snapToGrid: this.config.snapToGrid,
     };
 
-    console.groupCollapsed(`🚀 Drag Operation: ${nodeIds.length} node(s) (${nodeIds[0]?.slice(0, 8)})`);
-    console.log('📍 Started at', startPosition);
+    logState('Drag operation started', { 
+      nodeCount: nodeIds.length, 
+      firstNodeId: nodeIds[0]?.slice(0, 8), 
+      startPosition 
+    });
+    
+    // Start a collapsed group for drag progress
+    Logger.groupCollapsed('stateChanges', `Drag Progress (${nodeIds.length} node${nodeIds.length > 1 ? 's' : ''})`);
   }
 
   moveNodes(nodeIds: string[], delta: Point): void {
@@ -218,8 +224,15 @@ export class CanvasController {
       delta
     );
 
-    // Raw coordinate logging for detailed tracking
-    console.log('↔️ Move to', this.state.interaction.dragOperation.currentPosition, 'delta:', delta);
+    // Raw coordinate logging for detailed tracking (rawEvents category)
+    logRawEvent('Drag move', { 
+      position: this.state.interaction.dragOperation.currentPosition, 
+      delta 
+    });
+    
+    // State change logging with collapsed coordinates (stateChanges category)
+    const pos = this.state.interaction.dragOperation.currentPosition;
+    logState(`Drag in progress: ${nodeIds.length} node(s) to (${Math.round(pos.x)}, ${Math.round(pos.y)}) delta (${Math.round(delta.x)}, ${Math.round(delta.y)})`);
     this.render();
   }
 
@@ -239,8 +252,13 @@ export class CanvasController {
       }
     });
 
-    console.log('🎯 Completed at', finalPosition, this.config.snapToGrid ? '(snapped to grid)' : '');
-    console.groupEnd();
+    // End the collapsible group for drag progress
+    Logger.groupEnd('stateChanges');
+    
+    logState('Drag completed', { 
+      finalPosition, 
+      snappedToGrid: this.config.snapToGrid 
+    });
 
     this.state.interaction.dragOperation = null;
     this.render();
@@ -258,8 +276,9 @@ export class CanvasController {
       }
     });
 
-    console.log('❌ Cancelled');
-    console.groupEnd();
+    // End the collapsible group for drag progress
+    Logger.groupEnd('stateChanges');
+    logState('Drag cancelled');
     this.state.interaction.dragOperation = null;
     this.render();
   }
@@ -437,10 +456,7 @@ export class CanvasController {
   // === MAIN INTERACTION HANDLER ===
 
   handleInteraction(interaction: Interaction): void {
-    // Only log non-move interactions to reduce noise
-    if (!interaction.type.includes('move') && !interaction.type.includes('update')) {
-      logState('Handling interaction', { type: interaction.type });
-    }
+    // Handle interactions and log meaningful state changes
 
     switch (interaction.type) {
       case 'node-click':

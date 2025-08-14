@@ -10,7 +10,7 @@ import { CombineNodeExecutor } from '@/lib/nodes/CombineNode';
 import { OllamaNodeExecutor } from '@/lib/nodes/OllamaNode';
 import { CanvasController } from '@/lib/canvas/CanvasController';
 import { MouseHelper } from '@/lib/canvas/MouseHelper';
-import { settingsManager } from '@/lib/settings';
+import { settingsManager, logState, logRawEvent } from '@/lib/settings';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -139,11 +139,8 @@ export default function WorkflowBuilder() {
     const mouseHelper = new MouseHelper(
       canvasRef.current,
       (interaction) => {
-        // Only log significant interactions to reduce noise
-        if (!interaction.type.includes('move') && !interaction.type.includes('update')) {
-          const nodeId = (interaction as any).nodeId || (interaction as any).nodeIds?.[0];
-          console.log('🖱️', interaction.type, nodeId ? `(${nodeId.slice(0, 8)})` : '');
-        }
+        // Log interactions handled by CanvasController for debugging only
+        // (Actual state changes are logged within CanvasController methods)
         canvasController.handleInteraction(interaction);
       },
       transform,
@@ -153,7 +150,7 @@ export default function WorkflowBuilder() {
     mouseHelper.updateNodes(canvasState.nodes);
     mouseHelperRef.current = mouseHelper;
     
-    console.log('🎯 MouseHelper initialized with', canvasState.nodes.length, 'nodes');
+    logState('MouseHelper initialized', { nodeCount: canvasState.nodes.length });
 
     return () => {
       mouseHelper.destroy();
@@ -164,7 +161,7 @@ export default function WorkflowBuilder() {
   const generateId = () => Math.random().toString(36).substr(2, 9);
 
   const createNodeFromDefinition = (definition: NodeDefinition, x: number, y: number): BaseNode => {
-    console.log('🔍 Creating node:', definition.type, 'with createExecutor type:', typeof definition.createExecutor);
+    logState('Creating node', { type: definition.type, hasExecutor: typeof definition.createExecutor === 'function' });
     
     if (typeof definition.createExecutor !== 'function') {
       console.error('❌ createExecutor is not a function:', definition);

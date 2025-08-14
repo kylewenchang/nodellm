@@ -153,6 +153,13 @@ export class Logger {
     }
   }
 
+  static groupCollapsed(category: LogCategory, title: string): void {
+    const settings = settingsManager.getSettings().logging;
+    if (settings.enabled && settings.categories[category]) {
+      console.groupCollapsed(`[${category.toUpperCase()}] ${title}`);
+    }
+  }
+
   static groupEnd(category: LogCategory): void {
     const settings = settingsManager.getSettings().logging;
     if (settings.enabled && settings.categories[category]) {

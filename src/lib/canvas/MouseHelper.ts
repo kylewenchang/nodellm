@@ -1,7 +1,7 @@
 // MouseHelper - Lightweight event translator for the hybrid architecture
 // Converts raw mouse events to clean Interaction objects
 
-import { settingsManager, logMouse, logPerformance } from '../settings';
+import { settingsManager, logMouse, logPerformance, logState } from '../settings';
 import {
   Interaction,
   Point,
@@ -212,7 +212,7 @@ export class MouseHelper {
       const distance = pointUtils.distance(this.mouseState.startPosition, canvasPos);
       
       if (distance > this.dragThreshold) {
-        logMouse('Drag threshold exceeded, starting drag', { distance, threshold: this.dragThreshold });
+        logState('Drag threshold exceeded, starting drag', { distance, threshold: this.dragThreshold });
         this.mouseState.isDragging = true;
         
         // Start appropriate drag operation based on what was initially clicked
