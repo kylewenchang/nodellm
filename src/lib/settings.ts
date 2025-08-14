@@ -135,13 +135,9 @@ export class Logger {
         console.log(`${prefix} ${message}`);
         break;
       case 'normal':
-        console.log(`${prefix} ${message}`, ...args);
-        break;
       case 'verbose':
+        // Single line with expandable details - no separate lines
         console.log(`${prefix} ${message}`, ...args);
-        if (args.length > 0) {
-          console.log('  └─ Details:', args);
-        }
         break;
     }
   }
