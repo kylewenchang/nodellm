@@ -354,12 +354,9 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
 
 function getCategoryDescription(category: keyof LoggingSettings['categories']): string {
   const descriptions = {
-    dragOperations: 'Node dragging and movement operations',
-    mouseEvents: 'Raw mouse events and interactions',
-    stateChanges: 'Canvas and interaction state updates',
-    connections: 'Connection creation and validation',
-    viewport: 'Zoom, pan, and viewport operations',
-    performance: 'Performance timing and optimization',
+    rawEvents: 'Mouse clicks, drags, and raw input events',
+    stateChanges: 'Drag started/ended, connections made, node selection, etc.',
+    performance: 'Performance timing and optimization metrics',
   };
   
   return descriptions[category] || 'System logging';

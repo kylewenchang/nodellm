@@ -3,11 +3,8 @@
 export interface LoggingSettings {
   enabled: boolean;
   categories: {
-    dragOperations: boolean;
-    mouseEvents: boolean;
+    rawEvents: boolean;
     stateChanges: boolean;
-    connections: boolean;
-    viewport: boolean;
     performance: boolean;
   };
   verbosity: 'minimal' | 'normal' | 'verbose';
@@ -30,14 +27,11 @@ const defaultSettings: AppSettings = {
   logging: {
     enabled: true,
     categories: {
-      dragOperations: true,
-      mouseEvents: true,
+      rawEvents: false,
       stateChanges: true,
-      connections: true,
-      viewport: true,
       performance: false,
     },
-    verbosity: 'verbose'
+    verbosity: 'normal'
   },
   canvas: {
     snapToGrid: true,
@@ -182,9 +176,12 @@ export class Logger {
 }
 
 // Convenience logging functions
-export const logDrag = (message: string, ...args: any[]) => Logger.log('dragOperations', message, ...args);
-export const logMouse = (message: string, ...args: any[]) => Logger.log('mouseEvents', message, ...args);
+export const logRawEvent = (message: string, ...args: any[]) => Logger.log('rawEvents', message, ...args);
 export const logState = (message: string, ...args: any[]) => Logger.log('stateChanges', message, ...args);
-export const logConnection = (message: string, ...args: any[]) => Logger.log('connections', message, ...args);
-export const logViewport = (message: string, ...args: any[]) => Logger.log('viewport', message, ...args);
 export const logPerformance = (message: string, ...args: any[]) => Logger.log('performance', message, ...args);
+
+// Legacy aliases for backward compatibility (will be removed)
+export const logDrag = (message: string, ...args: any[]) => Logger.log('stateChanges', message, ...args);
+export const logMouse = (message: string, ...args: any[]) => Logger.log('rawEvents', message, ...args);
+export const logConnection = (message: string, ...args: any[]) => Logger.log('stateChanges', message, ...args);
+export const logViewport = (message: string, ...args: any[]) => Logger.log('stateChanges', message, ...args);
