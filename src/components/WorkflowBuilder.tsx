@@ -150,7 +150,11 @@ export default function WorkflowBuilder() {
     mouseHelper.updateNodes(canvasState.nodes);
     mouseHelperRef.current = mouseHelper;
     
-    logState('MouseHelper initialized', { nodeCount: canvasState.nodes.length });
+    logState('MouseHelper initialized', {
+      summary: `${canvasState.nodes.length} nodes`,
+      nodeCount: canvasState.nodes.length,
+      action: "initialized"
+    });
 
     return () => {
       mouseHelper.destroy();
@@ -161,7 +165,12 @@ export default function WorkflowBuilder() {
   const generateId = () => Math.random().toString(36).substr(2, 9);
 
   const createNodeFromDefinition = (definition: NodeDefinition, x: number, y: number): BaseNode => {
-    logState('Creating node', { type: definition.type, hasExecutor: typeof definition.createExecutor === 'function' });
+    logState('Creating node', {
+      summary: `${definition.type} node`,
+      nodeType: definition.type,
+      hasExecutor: typeof definition.createExecutor === 'function',
+      action: "creating"
+    });
     
     if (typeof definition.createExecutor !== 'function') {
       console.error('❌ createExecutor is not a function:', definition);

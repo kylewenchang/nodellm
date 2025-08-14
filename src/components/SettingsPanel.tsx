@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { X, Settings, TestTube, Activity, Grid, Mouse } from 'lucide-react';
-import { settingsManager, AppSettings, LoggingSettings } from '@/lib/settings';
+import { settingsManager, AppSettings, LoggingSettings, testLoggingStyles } from '@/lib/settings';
 
 interface SettingsPanelProps {
   onClose: () => void;
@@ -150,6 +150,23 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
               />
             </div>
           ))}
+        </div>
+      </div>
+
+      <Separator />
+
+      <div>
+        <div className="font-medium mb-2">Logging Style Test</div>
+        <Button
+          onClick={testLoggingStyles}
+          variant="outline"
+          size="sm"
+          className="w-full"
+        >
+          Test Different Logging Styles
+        </Button>
+        <div className="text-xs text-muted-foreground mt-1">
+          Compare expandable object vs structured vs table formats in console
         </div>
       </div>
     </div>

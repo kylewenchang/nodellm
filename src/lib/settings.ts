@@ -136,8 +136,12 @@ export class Logger {
         break;
       case 'normal':
       case 'verbose':
-        // Single line with expandable details - no separate lines
-        console.log(`${prefix} ${message}`, ...args);
+        // Structured logging format with consistent object structure
+        if (args.length > 0) {
+          console.log(`${prefix} ${message}`, ...args);
+        } else {
+          console.log(`${prefix} ${message}`);
+        }
         break;
     }
   }
@@ -145,14 +149,16 @@ export class Logger {
   static group(category: LogCategory, title: string): void {
     const settings = settingsManager.getSettings().logging;
     if (settings.enabled && settings.categories[category]) {
-      console.group(`[${category.toUpperCase()}] ${title}`);
+      const timestamp = new Date().toISOString().substr(11, 12); // HH:MM:SS.mmm
+      console.group(`[${timestamp}] [${category.toUpperCase()}] ${title}`);
     }
   }
 
   static groupCollapsed(category: LogCategory, title: string): void {
     const settings = settingsManager.getSettings().logging;
     if (settings.enabled && settings.categories[category]) {
-      console.groupCollapsed(`[${category.toUpperCase()}] ${title}`);
+      const timestamp = new Date().toISOString().substr(11, 12); // HH:MM:SS.mmm
+      console.groupCollapsed(`[${timestamp}] [${category.toUpperCase()}] ${title}`);
     }
   }
 
@@ -188,3 +194,62 @@ export const logDrag = (message: string, ...args: any[]) => Logger.log('stateCha
 export const logMouse = (message: string, ...args: any[]) => Logger.log('rawEvents', message, ...args);
 export const logConnection = (message: string, ...args: any[]) => Logger.log('stateChanges', message, ...args);
 export const logViewport = (message: string, ...args: any[]) => Logger.log('stateChanges', message, ...args);
+
+// Test function to demonstrate different logging approaches
+export const testLoggingStyles = () => {
+  console.log('=== LOGGING STYLE COMPARISON ===\n');
+  
+  // Test data
+  const testData = {
+    nodeId: 'abc123def',
+    finalPosition: { x: 651, y: 157 },
+    snappedToGrid: true,
+    nodeCount: 3,
+    duration: 250,
+    startTime: '01:41:20.714'
+  };
+
+  // Option 1: Single log with complex object
+  console.log('📄 OPTION 1: Single log with expandable object');
+  console.log(`[${testData.startTime}] [STATECHANGES] Drag completed`, {
+    summary: `${testData.nodeCount} node(s) to (${testData.finalPosition.x}, ${testData.finalPosition.y})`,
+    details: { 
+      finalPosition: testData.finalPosition, 
+      snappedToGrid: testData.snappedToGrid,
+      nodeId: testData.nodeId 
+    },
+    metadata: { 
+      nodeCount: testData.nodeCount, 
+      duration: `${testData.duration}ms`,
+      timestamp: testData.startTime
+    }
+  });
+
+  // Option 2: Structured logging object
+  console.log('\n📊 OPTION 2: Structured logging object');
+  console.log(`[${testData.startTime}] [STATECHANGES] Drag Operation`, {
+    action: "completed",
+    summary: `${testData.nodeCount} node(s) to (${testData.finalPosition.x}, ${testData.finalPosition.y})`,
+    position: testData.finalPosition,
+    snapped: testData.snappedToGrid,
+    nodeId: testData.nodeId,
+    _meta: { 
+      nodeCount: testData.nodeCount,
+      startTime: testData.startTime, 
+      duration: `${testData.duration}ms` 
+    }
+  });
+
+  // Option 3: Console.table for structured data
+  console.log('\n📋 OPTION 3: Console.table approach');
+  console.log(`[${testData.startTime}] [STATECHANGES] Drag completed - ${testData.nodeCount} node(s)`);
+  console.table({
+    'Final Position': `(${testData.finalPosition.x}, ${testData.finalPosition.y})`,
+    'Snapped to Grid': testData.snappedToGrid ? 'Yes' : 'No',
+    'Node ID': testData.nodeId,
+    'Duration': `${testData.duration}ms`,
+    'Node Count': testData.nodeCount
+  });
+
+  console.log('\n=== END COMPARISON ===');
+};

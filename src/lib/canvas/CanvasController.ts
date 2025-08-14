@@ -41,9 +41,11 @@ export class CanvasController {
     this.transform = this.createTransform();
     
     const isDev = process.env.NODE_ENV === 'development';
-    logState(`CanvasController initialized${isDev ? ' (StrictMode causes double init in dev)' : ''}`, { 
+    logState('CanvasController initialized', {
+      summary: `${this.state.nodes.length} nodes, ${this.state.connections.length} connections${isDev ? ' (dev mode)' : ''}`,
       nodeCount: this.state.nodes.length,
-      connectionCount: this.state.connections.length 
+      connectionCount: this.state.connections.length,
+      action: "initialized"
     });
   }
 
@@ -98,7 +100,12 @@ export class CanvasController {
 
   addNode(node: BaseNode): void {
     this.state.nodes.push({ ...node });
-    logState('Node added', { nodeId: node.id, type: node.type });
+    logState('Node added', {
+      summary: `${node.type} node`,
+      nodeId: node.id.slice(0, 8),
+      nodeType: node.type,
+      action: "added"
+    });
     this.render();
   }
 
@@ -129,11 +136,20 @@ export class CanvasController {
     if (additive) {
       if (!this.state.interaction.selectedNodes.includes(nodeId)) {
         this.state.interaction.selectedNodes.push(nodeId);
-        logState('Node added to selection', { nodeId, total: this.state.interaction.selectedNodes.length });
+            logState('Node added to selection', {
+          summary: `Node ${nodeId.slice(0, 8)} (total: ${this.state.interaction.selectedNodes.length})`,
+          nodeId: nodeId.slice(0, 8),
+          nodeCount: this.state.interaction.selectedNodes.length,
+          action: "added_to_selection"
+        });
       }
     } else {
       this.state.interaction.selectedNodes = [nodeId];
-      logState('Node selected', { nodeId });
+      logState('Node selected', {
+      summary: `Node ${nodeId.slice(0, 8)}`,
+      nodeId: nodeId.slice(0, 8),
+      action: "selected"
+    });
     }
     this.render();
   }
@@ -193,10 +209,12 @@ export class CanvasController {
       snapToGrid: this.config.snapToGrid,
     };
 
-    logState('Drag operation started', { 
-      nodeCount: nodeIds.length, 
-      firstNodeId: nodeIds[0]?.slice(0, 8), 
-      startPosition 
+    logState('Drag operation started', {
+      summary: `${nodeIds.length} node(s) from (${Math.round(startPosition.x)}, ${Math.round(startPosition.y)})`,
+      nodeId: nodeIds[0]?.slice(0, 8),
+      nodeCount: nodeIds.length,
+      position: startPosition,
+      action: "started"
     });
     
     // Start a collapsed group for drag progress
@@ -230,9 +248,16 @@ export class CanvasController {
       delta 
     });
     
-    // State change logging with collapsed coordinates (stateChanges category)
+    // State change logging with structured info (stateChanges category)
     const pos = this.state.interaction.dragOperation.currentPosition;
-    logState(`Drag in progress: ${nodeIds.length} node(s) to (${Math.round(pos.x)}, ${Math.round(pos.y)}) delta (${Math.round(delta.x)}, ${Math.round(delta.y)})`);
+    logState('Drag in progress', {
+      summary: `${nodeIds.length} node(s) to (${Math.round(pos.x)}, ${Math.round(pos.y)})`,
+      nodeId: nodeIds[0]?.slice(0, 8),
+      nodeCount: nodeIds.length,
+      position: { x: Math.round(pos.x), y: Math.round(pos.y) },
+      delta: { x: Math.round(delta.x), y: Math.round(delta.y) },
+      action: "in_progress"
+    });
     this.render();
   }
 
@@ -255,9 +280,13 @@ export class CanvasController {
     // End the collapsible group for drag progress
     Logger.groupEnd('stateChanges');
     
-    logState('Drag completed', { 
-      finalPosition, 
-      snappedToGrid: this.config.snapToGrid 
+    logState('Drag completed', {
+      summary: `${nodeIds.length} node(s) to (${Math.round(finalPosition.x)}, ${Math.round(finalPosition.y)})`,
+      nodeId: nodeIds[0]?.slice(0, 8),
+      nodeCount: nodeIds.length,
+      position: finalPosition,
+      snapped: this.config.snapToGrid,
+      action: "completed"
     });
 
     this.state.interaction.dragOperation = null;
@@ -278,7 +307,10 @@ export class CanvasController {
 
     // End the collapsible group for drag progress
     Logger.groupEnd('stateChanges');
-    logState('Drag cancelled');
+    logState('Drag cancelled', {
+      summary: "Drag operation cancelled",
+      action: "cancelled"
+    });
     this.state.interaction.dragOperation = null;
     this.render();
   }

@@ -212,7 +212,12 @@ export class MouseHelper {
       const distance = pointUtils.distance(this.mouseState.startPosition, canvasPos);
       
       if (distance > this.dragThreshold) {
-        logState('Drag threshold exceeded, starting drag', { distance, threshold: this.dragThreshold });
+        logState('Drag threshold exceeded', {
+          summary: `${Math.round(distance)}px > ${this.dragThreshold}px threshold`,
+          distance: Math.round(distance),
+          threshold: this.dragThreshold,
+          action: "threshold_exceeded"
+        });
         this.mouseState.isDragging = true;
         
         // Start appropriate drag operation based on what was initially clicked
