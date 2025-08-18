@@ -23,6 +23,9 @@ export class MouseHelper {
 
   // Port hover tracking
   private currentHoveredPort: { nodeId: string; portId: string; type: 'input' | 'output' } | null = null;
+  
+  // Track what was initially clicked to prevent duplicate operations
+  private initialClickType: 'node' | 'port' | 'canvas' | null = null;
 
   // Performance optimization with RAF
   private rafId: number | null = null;
@@ -162,6 +165,9 @@ export class MouseHelper {
     // Hit testing
     const hitResult = this.hitTest(canvasPos);
     
+    // Remember what we initially clicked on
+    this.initialClickType = hitResult.type;
+    
     switch (hitResult.type) {
       case 'port':
         e.preventDefault();
@@ -206,10 +212,12 @@ export class MouseHelper {
   private handleMouseMove(e: MouseEvent): void {
     const canvasPos = this.screenToCanvas(e);
     
-    // Handle hover detection when not dragging
-    if (!this.mouseState.isDown) {
+    // Handle hover detection when not dragging or when dragging a connection
+    if (!this.mouseState.isDown || this.mouseState.dragType === 'port') {
       this.handlePortHover(canvasPos);
-      return;
+      if (!this.mouseState.isDown) {
+        return;
+      }
     }
     
     this.updateKeyState(e);
@@ -217,38 +225,39 @@ export class MouseHelper {
     this.mouseState.currentPosition = canvasPos;
 
     if (!this.mouseState.isDragging && this.mouseState.startPosition) {
-      const distance = pointUtils.distance(this.mouseState.startPosition, canvasPos);
-      
-      if (distance > this.dragThreshold) {
-        logState('Drag threshold exceeded', {
-          summary: `${Math.round(distance)}px > ${this.dragThreshold}px threshold`,
-          distance: Math.round(distance),
-          threshold: this.dragThreshold,
-          action: "threshold_exceeded"
-        });
+      // Port connections start dragging immediately (no threshold)
+      if (this.initialClickType === 'port') {
         this.mouseState.isDragging = true;
+        this.mouseState.dragType = 'port';
+        // Connection already started in mousedown, no need to start again
+      } else {
+        // Nodes and canvas need to exceed drag threshold
+        const distance = pointUtils.distance(this.mouseState.startPosition, canvasPos);
         
-        // Start appropriate drag operation based on what was initially clicked
-        const hitResult = this.hitTest(this.mouseState.startPosition);
-        
-        if (hitResult.type === 'node') {
-          this.mouseState.dragType = 'node';
-          this.mouseState.dragNodeId = hitResult.nodeId!;
-          this.onInteraction({
-            type: 'node-drag-start',
-            nodeIds: [hitResult.nodeId!], // Controller will handle multiple selected nodes
-            startPosition: this.mouseState.startPosition,
+        if (distance > this.dragThreshold) {
+          logState('Drag threshold exceeded', {
+            summary: `${Math.round(distance)}px > ${this.dragThreshold}px threshold`,
+            distance: Math.round(distance),
+            threshold: this.dragThreshold,
+            action: "threshold_exceeded"
           });
-        } else if (hitResult.type === 'port') {
-          this.mouseState.dragType = 'port';
-          this.onInteraction({
-            type: 'connection-drag-start',
-            sourceNodeId: hitResult.portInfo!.nodeId,
-            sourcePortId: hitResult.portInfo!.portId,
-            startPosition: this.mouseState.startPosition,
-          });
-        } else {
-          this.mouseState.dragType = 'canvas';
+          this.mouseState.isDragging = true;
+          
+          // Start appropriate drag operation based on what was initially clicked
+          if (this.initialClickType === 'node') {
+            const hitResult = this.hitTest(this.mouseState.startPosition);
+            if (hitResult.type === 'node') {
+              this.mouseState.dragType = 'node';
+              this.mouseState.dragNodeId = hitResult.nodeId!;
+              this.onInteraction({
+                type: 'node-drag-start',
+                nodeIds: [hitResult.nodeId!], // Controller will handle multiple selected nodes
+                startPosition: this.mouseState.startPosition,
+              });
+            }
+          } else {
+            this.mouseState.dragType = 'canvas';
+          }
         }
       }
     }
@@ -364,6 +373,7 @@ export class MouseHelper {
     this.mouseState.isDragging = false;
     this.mouseState.dragType = null;
     this.mouseState.dragNodeId = null;
+    this.initialClickType = null;
     
     const duration = performance.now() - startTime;
     Logger.timeEnd('performance', 'mouseup-processing');
