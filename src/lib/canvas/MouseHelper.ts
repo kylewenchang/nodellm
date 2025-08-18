@@ -21,6 +21,9 @@ export class MouseHelper {
   private transform: Transform;
   private dragThreshold: number;
 
+  // Port hover tracking
+  private currentHoveredPort: { nodeId: string; portId: string; type: 'input' | 'output' } | null = null;
+
   // Performance optimization with RAF
   private rafId: number | null = null;
   private pendingMouseEvent: MouseEvent | null = null;
@@ -201,10 +204,15 @@ export class MouseHelper {
   }
 
   private handleMouseMove(e: MouseEvent): void {
-    if (!this.mouseState.isDown) return;
+    const canvasPos = this.screenToCanvas(e);
+    
+    // Handle hover detection when not dragging
+    if (!this.mouseState.isDown) {
+      this.handlePortHover(canvasPos);
+      return;
+    }
     
     this.updateKeyState(e);
-    const canvasPos = this.screenToCanvas(e);
     const previousPos = this.mouseState.currentPosition;
     this.mouseState.currentPosition = canvasPos;
 
@@ -364,7 +372,7 @@ export class MouseHelper {
       logPerformance('Slow mouseup processing', {
         duration: Math.round(duration * 100) / 100,
         button: e.button,
-        wasDragging: wasDragging
+        wasDragging: this.mouseState.isDragging
       });
     }
   }
@@ -439,6 +447,19 @@ export class MouseHelper {
       logMouse('Mouse left canvas during drag, cancelling operations');
       this.onInteraction({ type: 'key-escape' });
     }
+    
+    // Clear any port hover state
+    if (this.currentHoveredPort) {
+      const hoveredPort = this.currentHoveredPort;
+      this.currentHoveredPort = null;
+      this.onInteraction({
+        type: 'port-hover-end',
+        nodeId: hoveredPort.nodeId,
+        portId: hoveredPort.portId,
+        portType: hoveredPort.type,
+        position: { x: 0, y: 0 }, // Mouse is leaving, position doesn't matter
+      });
+    }
   }
 
   // === COORDINATE TRANSFORMATION ===
@@ -451,6 +472,67 @@ export class MouseHelper {
     };
     
     return this.transform.screenToCanvas(screenPoint);
+  }
+
+  // === PORT HOVER DETECTION ===
+
+  private handlePortHover(position: Point): void {
+    // Early exit: only check for ports when mouse is over a node
+    let foundPort: { nodeId: string; portId: string; type: 'input' | 'output' } | null = null;
+    
+    // First check if we're over any node
+    for (const node of this.nodes) {
+      if (this.testNodeBounds(node, position)) {
+        // We're over a node, check for ports
+        const portHit = this.testNodePorts(node, position);
+        if (portHit) {
+          foundPort = {
+            nodeId: portHit.nodeId,
+            portId: portHit.portId,
+            type: portHit.type,
+          };
+        }
+        break; // Only check the first node we're over
+      }
+    }
+    
+    // Compare with current hovered port
+    const prevHovered = this.currentHoveredPort;
+    
+    if (!foundPort && prevHovered) {
+      // Mouse left a port
+      this.currentHoveredPort = null;
+      this.onInteraction({
+        type: 'port-hover-end',
+        nodeId: prevHovered.nodeId,
+        portId: prevHovered.portId,
+        portType: prevHovered.type,
+        position,
+      });
+    } else if (foundPort && (!prevHovered || 
+               prevHovered.nodeId !== foundPort.nodeId || 
+               prevHovered.portId !== foundPort.portId)) {
+      // Mouse entered a new port
+      if (prevHovered) {
+        // First send hover-end for previous port
+        this.onInteraction({
+          type: 'port-hover-end',
+          nodeId: prevHovered.nodeId,
+          portId: prevHovered.portId,
+          portType: prevHovered.type,
+          position,
+        });
+      }
+      
+      this.currentHoveredPort = foundPort;
+      this.onInteraction({
+        type: 'port-hover-start',
+        nodeId: foundPort.nodeId,
+        portId: foundPort.portId,
+        portType: foundPort.type,
+        position,
+      });
+    }
   }
 
   // === HIT TESTING ===
@@ -544,70 +626,43 @@ export class MouseHelper {
   }
 
   private testNodePorts(node: BaseNode, position: Point): PortInfo | null {
-    // Test input ports (left side)
-    for (let i = 0; i < node.data.inputPorts.length; i++) {
-      const port = node.data.inputPorts[i];
-      const portPos = this.getPortPosition(node, port.id, 'input', i);
-      const distance = pointUtils.distance(position, portPos);
-      
-      if (distance <= 8) { // Port hit radius
-        return {
-          nodeId: node.id,
-          portId: port.id,
-          type: 'input',
-          position: portPos,
-          bounds: {
-            x: portPos.x - 8,
-            y: portPos.y - 8,
-            width: 16,
-            height: 16,
-          },
-        };
-      }
-    }
+    // Convert canvas position to screen coordinates for DOM hit testing
+    const screenPos = this.transform.canvasToScreen(position);
+    const canvasRect = this.canvasElement.getBoundingClientRect();
     
-    // Test output ports (right side)
-    for (let i = 0; i < node.data.outputPorts.length; i++) {
-      const port = node.data.outputPorts[i];
-      const portPos = this.getPortPosition(node, port.id, 'output', i);
-      const distance = pointUtils.distance(position, portPos);
+    const elements = document.elementsFromPoint(
+      screenPos.x + canvasRect.left,
+      screenPos.y + canvasRect.top
+    );
+    
+    // Look for port elements in the hit test results
+    for (const element of elements) {
+      const portId = (element as HTMLElement).getAttribute('data-port-id');
+      const portType = (element as HTMLElement).getAttribute('data-port-type');
+      const nodeId = (element as HTMLElement).getAttribute('data-node-id');
       
-      if (distance <= 8) { // Port hit radius
-        return {
-          nodeId: node.id,
-          portId: port.id,
-          type: 'output',
-          position: portPos,
-          bounds: {
-            x: portPos.x - 8,
-            y: portPos.y - 8,
-            width: 16,
-            height: 16,
-          },
-        };
+      if (portId && portType && nodeId === node.id) {
+        // Verify this is a valid port type
+        if (portType === 'input' || portType === 'output') {
+          return {
+            nodeId: node.id,
+            portId,
+            type: portType as 'input' | 'output',
+            position,
+            bounds: {
+              x: position.x - 8,
+              y: position.y - 8,
+              width: 16,
+              height: 16,
+            },
+          };
+        }
       }
     }
     
     return null;
   }
 
-  private getPortPosition(node: BaseNode, portId: string, type: 'input' | 'output', index: number): Point {
-    // Calculate port position based on node position and port index
-    const nodeSize = { width: 200, height: 100 };
-    const portSpacing = 20;
-    
-    if (type === 'input') {
-      return {
-        x: node.position.x - nodeSize.width / 2,
-        y: node.position.y - nodeSize.height / 2 + 40 + (index * portSpacing),
-      };
-    } else {
-      return {
-        x: node.position.x + nodeSize.width / 2,
-        y: node.position.y - nodeSize.height / 2 + 40 + (index * portSpacing),
-      };
-    }
-  }
 
   // === UTILITY METHODS ===
 

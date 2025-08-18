@@ -479,7 +479,16 @@ export default function WorkflowBuilder() {
                   {/* Input Ports */}
                   {node.data.inputPorts.map((port) => (
                     <div key={port.id} className="text-xs flex items-center">
-                      <div className="w-2 h-2 rounded-full mr-2 border-2 border-chart-2"></div>
+                      {/* Port hit area - larger invisible target */}
+                      <div 
+                        className="relative flex items-center justify-center w-4 h-4 mr-1 cursor-pointer"
+                        data-port-id={port.id}
+                        data-port-type="input"
+                        data-node-id={node.id}
+                      >
+                        {/* Visual port circle */}
+                        <div className="w-2 h-2 rounded-full border-2 border-chart-2"></div>
+                      </div>
                       <span className="text-muted-foreground">{port.id}</span>
                       <span className="ml-1 text-xs text-chart-2">({port.type})</span>
                     </div>
@@ -490,7 +499,16 @@ export default function WorkflowBuilder() {
                     <div key={port.id} className="text-xs flex items-center justify-end">
                       <span className="text-muted-foreground">{port.id}</span>
                       <span className="ml-1 text-xs text-chart-1">({port.type})</span>
-                      <div className="w-2 h-2 rounded-full ml-2 border-2 border-chart-1"></div>
+                      {/* Port hit area - larger invisible target */}
+                      <div 
+                        className="relative flex items-center justify-center w-4 h-4 ml-1 cursor-pointer"
+                        data-port-id={port.id}
+                        data-port-type="output"
+                        data-node-id={node.id}
+                      >
+                        {/* Visual port circle */}
+                        <div className="w-2 h-2 rounded-full border-2 border-chart-1"></div>
+                      </div>
                     </div>
                   ))}
 

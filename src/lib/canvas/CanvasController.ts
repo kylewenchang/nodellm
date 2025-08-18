@@ -565,6 +565,22 @@ export class CanvasController {
         this.startConnection(interaction.nodeId, interaction.portId, interaction.position);
         break;
 
+      case 'port-hover-start':
+        logConnection('Port hover started', { 
+          nodeId: interaction.nodeId, 
+          portId: interaction.portId, 
+          portType: interaction.portType 
+        });
+        break;
+
+      case 'port-hover-end':
+        logConnection('Port hover ended', { 
+          nodeId: interaction.nodeId, 
+          portId: interaction.portId, 
+          portType: interaction.portType 
+        });
+        break;
+
       case 'connection-drag-move':
         this.updateConnectionPreview(interaction.currentPosition);
         break;

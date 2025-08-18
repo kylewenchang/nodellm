@@ -92,6 +92,8 @@ export type Interaction =
   
   // Connection interactions  
   | { type: 'port-click', nodeId: string, portId: string, portType: 'input' | 'output', position: Point }
+  | { type: 'port-hover-start', nodeId: string, portId: string, portType: 'input' | 'output', position: Point }
+  | { type: 'port-hover-end', nodeId: string, portId: string, portType: 'input' | 'output', position: Point }
   | { type: 'connection-drag-start', sourceNodeId: string, sourcePortId: string, startPosition: Point }
   | { type: 'connection-drag-move', currentPosition: Point }
   | { type: 'connection-drag-end', targetNodeId?: string, targetPortId?: string, position: Point }
