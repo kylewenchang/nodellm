@@ -332,6 +332,41 @@ export class CanvasController {
     this.render();
   }
 
+  // === PORT HOVER ===
+
+  setPortHover(nodeId: string, portId: string, portType: 'input' | 'output'): void {
+    // Only update if different from current hover state
+    const currentHover = this.state.interaction.hoveredPort;
+    if (currentHover?.nodeId === nodeId && 
+        currentHover?.portId === portId && 
+        currentHover?.portType === portType) {
+      return; // No change needed
+    }
+
+    this.state.interaction.hoveredPort = { nodeId, portId, portType };
+    
+    // Log after successful state change
+    logConnection('Port hover started', { nodeId, portId, portType });
+    this.render();
+  }
+
+  clearPortHover(): void {
+    const currentHover = this.state.interaction.hoveredPort;
+    if (!currentHover) {
+      return; // Already cleared
+    }
+
+    this.state.interaction.hoveredPort = null;
+    
+    // Log after successful state change
+    logConnection('Port hover ended', { 
+      nodeId: currentHover.nodeId, 
+      portId: currentHover.portId, 
+      portType: currentHover.portType 
+    });
+    this.render();
+  }
+
   // === CONNECTIONS ===
 
   startConnection(nodeId: string, portId: string, position: Point): void {
@@ -566,19 +601,11 @@ export class CanvasController {
         break;
 
       case 'port-hover-start':
-        logConnection('Port hover started', { 
-          nodeId: interaction.nodeId, 
-          portId: interaction.portId, 
-          portType: interaction.portType 
-        });
+        this.setPortHover(interaction.nodeId, interaction.portId, interaction.portType);
         break;
 
       case 'port-hover-end':
-        logConnection('Port hover ended', { 
-          nodeId: interaction.nodeId, 
-          portId: interaction.portId, 
-          portType: interaction.portType 
-        });
+        this.clearPortHover();
         break;
 
       case 'connection-drag-move':

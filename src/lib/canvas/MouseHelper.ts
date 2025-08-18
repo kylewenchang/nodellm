@@ -235,13 +235,12 @@ export class MouseHelper {
         const distance = pointUtils.distance(this.mouseState.startPosition, canvasPos);
         
         if (distance > this.dragThreshold) {
-          logState('Drag threshold exceeded', {
-            summary: `${Math.round(distance)}px > ${this.dragThreshold}px threshold`,
+          this.mouseState.isDragging = true;
+          logMouse('Drag threshold exceeded', {
             distance: Math.round(distance),
             threshold: this.dragThreshold,
-            action: "threshold_exceeded"
+            initialClickType: this.initialClickType
           });
-          this.mouseState.isDragging = true;
           
           // Start appropriate drag operation based on what was initially clicked
           if (this.initialClickType === 'node') {
@@ -506,12 +505,17 @@ export class MouseHelper {
       }
     }
     
-    // Compare with current hovered port
+    // Compare with current hovered port for smart filtering
     const prevHovered = this.currentHoveredPort;
     
     if (!foundPort && prevHovered) {
       // Mouse left a port
       this.currentHoveredPort = null;
+      logMouse('Mouse left port area', { 
+        nodeId: prevHovered.nodeId, 
+        portId: prevHovered.portId, 
+        position 
+      });
       this.onInteraction({
         type: 'port-hover-end',
         nodeId: prevHovered.nodeId,
@@ -525,6 +529,11 @@ export class MouseHelper {
       // Mouse entered a new port
       if (prevHovered) {
         // First send hover-end for previous port
+        logMouse('Mouse left port area', { 
+          nodeId: prevHovered.nodeId, 
+          portId: prevHovered.portId, 
+          position 
+        });
         this.onInteraction({
           type: 'port-hover-end',
           nodeId: prevHovered.nodeId,
@@ -535,6 +544,11 @@ export class MouseHelper {
       }
       
       this.currentHoveredPort = foundPort;
+      logMouse('Mouse entered port area', { 
+        nodeId: foundPort.nodeId, 
+        portId: foundPort.portId, 
+        position 
+      });
       this.onInteraction({
         type: 'port-hover-start',
         nodeId: foundPort.nodeId,

@@ -477,40 +477,66 @@ export default function WorkflowBuilder() {
                 </CardHeader>
                 <CardContent className="pt-0 space-y-1">
                   {/* Input Ports */}
-                  {node.data.inputPorts.map((port) => (
-                    <div key={port.id} className="text-xs flex items-center">
-                      {/* Port hit area - larger invisible target */}
-                      <div 
-                        className="relative flex items-center justify-center w-4 h-4 mr-1 cursor-pointer"
-                        data-port-id={port.id}
-                        data-port-type="input"
-                        data-node-id={node.id}
-                      >
-                        {/* Visual port circle */}
-                        <div className="w-2 h-2 rounded-full border-2 border-chart-2"></div>
+                  {node.data.inputPorts.map((port) => {
+                    const isPortHovered = canvasState.interaction.hoveredPort?.nodeId === node.id && 
+                                          canvasState.interaction.hoveredPort?.portId === port.id;
+                    const isConnectionTarget = canvasState.interaction.connectionPreview?.targetNodeId === node.id &&
+                                               canvasState.interaction.connectionPreview?.targetPortId === port.id;
+                    const portClasses = `w-2 h-2 rounded-full transition-all ${
+                      isPortHovered || isConnectionTarget 
+                        ? 'border-4 border-chart-2' 
+                        : 'border-2 border-chart-2/50'
+                    }`;
+                    
+                    return (
+                      <div key={port.id} className="text-xs flex items-center">
+                        {/* Port hit area - larger invisible target */}
+                        <div 
+                          className="relative flex items-center justify-center w-4 h-4 mr-1 cursor-pointer"
+                          data-port-id={port.id}
+                          data-port-type="input"
+                          data-node-id={node.id}
+                        >
+                          {/* Visual port circle */}
+                          <div className={portClasses}></div>
+                        </div>
+                        <span className="text-muted-foreground">{port.id}</span>
+                        <span className="ml-1 text-xs text-chart-2">({port.type})</span>
                       </div>
-                      <span className="text-muted-foreground">{port.id}</span>
-                      <span className="ml-1 text-xs text-chart-2">({port.type})</span>
-                    </div>
-                  ))}
+                    );
+                  })}
                   
                   {/* Output Ports */}
-                  {node.data.outputPorts.map((port) => (
-                    <div key={port.id} className="text-xs flex items-center justify-end">
-                      <span className="text-muted-foreground">{port.id}</span>
-                      <span className="ml-1 text-xs text-chart-1">({port.type})</span>
-                      {/* Port hit area - larger invisible target */}
-                      <div 
-                        className="relative flex items-center justify-center w-4 h-4 ml-1 cursor-pointer"
-                        data-port-id={port.id}
-                        data-port-type="output"
-                        data-node-id={node.id}
-                      >
-                        {/* Visual port circle */}
-                        <div className="w-2 h-2 rounded-full border-2 border-chart-1"></div>
+                  {node.data.outputPorts.map((port) => {
+                    const isPortHovered = canvasState.interaction.hoveredPort?.nodeId === node.id && 
+                                          canvasState.interaction.hoveredPort?.portId === port.id;
+                    const isConnectionSource = canvasState.interaction.connectionPreview?.sourceNodeId === node.id &&
+                                               canvasState.interaction.connectionPreview?.sourcePortId === port.id;
+                    const portClasses = `w-2 h-2 rounded-full transition-all ${
+                      isConnectionSource 
+                        ? 'border-4 border-primary'
+                        : isPortHovered 
+                          ? 'border-4 border-chart-1' 
+                          : 'border-2 border-chart-1/50'
+                    }`;
+                    
+                    return (
+                      <div key={port.id} className="text-xs flex items-center justify-end">
+                        <span className="text-muted-foreground">{port.id}</span>
+                        <span className="ml-1 text-xs text-chart-1">({port.type})</span>
+                        {/* Port hit area - larger invisible target */}
+                        <div 
+                          className="relative flex items-center justify-center w-4 h-4 ml-1 cursor-pointer"
+                          data-port-id={port.id}
+                          data-port-type="output"
+                          data-node-id={node.id}
+                        >
+                          {/* Visual port circle */}
+                          <div className={portClasses}></div>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
 
                   {executionResults && executionResults.has(node.id) && (
                     <div className="mt-2 px-2 py-1 bg-chart-4/20 text-chart-4 rounded text-xs font-medium">

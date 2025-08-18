@@ -22,6 +22,7 @@ export interface InteractionState {
   dragOperation: DragOperation | null;
   connectionPreview: ConnectionPreview | null;
   selectionBox: Rectangle | null;
+  hoveredPort: { nodeId: string; portId: string; portType: 'input' | 'output' } | null;
 }
 
 // Viewport state (where user is looking)
@@ -164,6 +165,7 @@ export const defaultInteractionState: InteractionState = {
   dragOperation: null,
   connectionPreview: null,
   selectionBox: null,
+  hoveredPort: null,
 };
 
 export const defaultViewportState: ViewportState = {
