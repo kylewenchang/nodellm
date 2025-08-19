@@ -601,10 +601,15 @@ export class CanvasController {
         break;
 
       case 'port-hover-start':
-        this.setPortHover(interaction.nodeId, interaction.portId, interaction.portType);
+        // MouseHelper sends this when hovering over any port
+        if (interaction.nodeId && interaction.portId) {
+          this.setPortHover(interaction.nodeId, interaction.portId, interaction.portType);
+        }
         break;
 
       case 'port-hover-end':
+        // MouseHelper sends this when not hovering over any port
+        // Clear hover state regardless of the event's nodeId/portId
         this.clearPortHover();
         break;
 
@@ -651,7 +656,13 @@ export class CanvasController {
       case 'key-escape':
         this.cancelDrag();
         this.cancelConnection();
+        this.clearPortHover();
         this.clearSelection();
+        // Also clear selection box if active
+        if (this.state.interaction.selectionBox) {
+          this.state.interaction.selectionBox = null;
+          this.render();
+        }
         break;
 
       case 'canvas-zoom':
@@ -708,7 +719,7 @@ export class CanvasController {
     };
   }
 
-  private isNodeInRectangle(node: BaseNode, rect: Rectangle): boolean {
+  isNodeInRectangle(node: BaseNode, rect: Rectangle): boolean {
     // Simple bounding box test - could be enhanced for actual node bounds
     return rectangleUtils.contains(rect, node.position);
   }

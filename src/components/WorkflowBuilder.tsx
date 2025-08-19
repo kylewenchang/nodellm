@@ -432,6 +432,20 @@ export default function WorkflowBuilder() {
             />
           )}
 
+          {/* Connection Preview - Simple visual indicator */}
+          {canvasState.interaction.connectionPreview && (
+            <div
+              className="absolute w-1 h-1 bg-primary rounded-full pointer-events-none z-10"
+              style={{
+                left: canvasState.interaction.connectionPreview.currentPosition.x - 2,
+                top: canvasState.interaction.connectionPreview.currentPosition.y - 2,
+                boxShadow: canvasState.interaction.connectionPreview.isValid 
+                  ? '0 0 10px rgba(34, 197, 94, 0.6)' 
+                  : '0 0 10px rgba(239, 68, 68, 0.6)',
+              }}
+            />
+          )}
+
           {workflow.nodes.length === 0 && (
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
               <div className="text-center text-muted-foreground">
@@ -449,13 +463,19 @@ export default function WorkflowBuilder() {
             const isSelected = canvasState.interaction.selectedNodes.includes(node.id);
             const isDragging = canvasState.interaction.dragOperation?.nodeIds.includes(node.id);
             
+            // Check if node intersects with selection box for live highlighting
+            const isInSelectionBox = canvasState.interaction.selectionBox && 
+              canvasController.isNodeInRectangle(node, canvasState.interaction.selectionBox);
+            
             return (
               <Card
                 key={node.id}
                 className={`absolute cursor-pointer min-w-48 transition-all select-none ${
                   isSelected
                     ? 'ring-2 ring-primary shadow-lg' 
-                    : 'hover:shadow-md'
+                    : isInSelectionBox
+                      ? 'ring-2 ring-blue-400 shadow-md' 
+                      : 'hover:shadow-md'
                 } ${
                   isDragging ? 'z-50' : 'z-10'
                 }`}

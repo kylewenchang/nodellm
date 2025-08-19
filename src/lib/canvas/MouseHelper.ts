@@ -21,11 +21,11 @@ export class MouseHelper {
   private transform: Transform;
   private dragThreshold: number;
 
-  // Port hover tracking
-  private currentHoveredPort: { nodeId: string; portId: string; type: 'input' | 'output' } | null = null;
+  // Port hover tracking - moved to CanvasController
+  // Remove currentHoveredPort - CanvasController now manages this state
   
   // Track what was initially clicked to prevent duplicate operations
-  private initialClickType: 'node' | 'port' | 'canvas' | null = null;
+  private initialClickType: 'node' | 'port' | 'canvas' | 'connection' | null = null;
 
   // Performance optimization with RAF
   private rafId: number | null = null;
@@ -311,30 +311,31 @@ export class MouseHelper {
     this.updateKeyState(e);
     const canvasPos = this.screenToCanvas(e);
 
-    if (this.mouseState.isDragging && this.mouseState.startPosition) {
-      // Use the remembered drag type instead of re-testing hit
+    // Handle port connections first - they complete regardless of isDragging state
+    if (this.initialClickType === 'port' && this.mouseState.startPosition) {
+      // Check if we're dropping on a valid target
+      const currentHit = this.hitTest(canvasPos);
+      if (currentHit.type === 'port') {
+        this.onInteraction({
+          type: 'connection-drag-end',
+          targetNodeId: currentHit.portInfo!.nodeId,
+          targetPortId: currentHit.portInfo!.portId,
+          position: canvasPos,
+        });
+      } else {
+        this.onInteraction({
+          type: 'connection-drag-end',
+          position: canvasPos,
+        });
+      }
+    } else if (this.mouseState.isDragging && this.mouseState.startPosition) {
+      // Handle other drag operations that require threshold-based dragging
       if (this.mouseState.dragType === 'node' && this.mouseState.dragNodeId) {
         this.onInteraction({
           type: 'node-drag-end',
           nodeIds: [this.mouseState.dragNodeId],
           finalPosition: canvasPos,
         });
-      } else if (this.mouseState.dragType === 'port') {
-        // Check if we're dropping on a valid target
-        const currentHit = this.hitTest(canvasPos);
-        if (currentHit.type === 'port') {
-          this.onInteraction({
-            type: 'connection-drag-end',
-            targetNodeId: currentHit.portInfo!.nodeId,
-            targetPortId: currentHit.portInfo!.portId,
-            position: canvasPos,
-          });
-        } else {
-          this.onInteraction({
-            type: 'connection-drag-end',
-            position: canvasPos,
-          });
-        }
       } else if (this.mouseState.dragType === 'canvas') {
         if (this.mouseState.button === 0) { // Left drag end - selection box
           this.onInteraction({
@@ -353,8 +354,8 @@ export class MouseHelper {
           });
         }
       }
-    } else if (!this.mouseState.isDragging) {
-      // Simple click without drag
+    } else if (!this.mouseState.isDragging && this.initialClickType !== 'port') {
+      // Simple click without drag (excluding port clicks which are handled above)
       const hitResult = this.hitTest(canvasPos);
       if (hitResult.type === 'canvas') {
         this.onInteraction({
@@ -457,18 +458,14 @@ export class MouseHelper {
       this.onInteraction({ type: 'key-escape' });
     }
     
-    // Clear any port hover state
-    if (this.currentHoveredPort) {
-      const hoveredPort = this.currentHoveredPort;
-      this.currentHoveredPort = null;
-      this.onInteraction({
-        type: 'port-hover-end',
-        nodeId: hoveredPort.nodeId,
-        portId: hoveredPort.portId,
-        portType: hoveredPort.type,
-        position: { x: 0, y: 0 }, // Mouse is leaving, position doesn't matter
-      });
-    }
+    // Send port hover end - CanvasController will handle clearing its hover state
+    this.onInteraction({
+      type: 'port-hover-end',
+      nodeId: '', // CanvasController will use its tracked state
+      portId: '',
+      portType: 'input', // Placeholder - CanvasController ignores this
+      position: { x: 0, y: 0 }, // Mouse is leaving, position doesn't matter
+    });
   }
 
   // === COORDINATE TRANSFORMATION ===
@@ -505,46 +502,10 @@ export class MouseHelper {
       }
     }
     
-    // Compare with current hovered port for smart filtering
-    const prevHovered = this.currentHoveredPort;
-    
-    if (!foundPort && prevHovered) {
-      // Mouse left a port
-      this.currentHoveredPort = null;
-      logMouse('Mouse left port area', { 
-        nodeId: prevHovered.nodeId, 
-        portId: prevHovered.portId, 
-        position 
-      });
-      this.onInteraction({
-        type: 'port-hover-end',
-        nodeId: prevHovered.nodeId,
-        portId: prevHovered.portId,
-        portType: prevHovered.type,
-        position,
-      });
-    } else if (foundPort && (!prevHovered || 
-               prevHovered.nodeId !== foundPort.nodeId || 
-               prevHovered.portId !== foundPort.portId)) {
-      // Mouse entered a new port
-      if (prevHovered) {
-        // First send hover-end for previous port
-        logMouse('Mouse left port area', { 
-          nodeId: prevHovered.nodeId, 
-          portId: prevHovered.portId, 
-          position 
-        });
-        this.onInteraction({
-          type: 'port-hover-end',
-          nodeId: prevHovered.nodeId,
-          portId: prevHovered.portId,
-          portType: prevHovered.type,
-          position,
-        });
-      }
-      
-      this.currentHoveredPort = foundPort;
-      logMouse('Mouse entered port area', { 
+    // Send hover events - CanvasController will manage the state tracking
+    if (foundPort) {
+      // Always send hover-start - CanvasController will filter duplicates
+      logMouse('Mouse over port', { 
         nodeId: foundPort.nodeId, 
         portId: foundPort.portId, 
         position 
@@ -554,6 +515,15 @@ export class MouseHelper {
         nodeId: foundPort.nodeId,
         portId: foundPort.portId,
         portType: foundPort.type,
+        position,
+      });
+    } else {
+      // Send hover-end with no specific port - CanvasController will handle current state
+      this.onInteraction({
+        type: 'port-hover-end',
+        nodeId: '', // CanvasController will use its tracked state
+        portId: '',
+        portType: 'input', // Placeholder - CanvasController ignores this
         position,
       });
     }
