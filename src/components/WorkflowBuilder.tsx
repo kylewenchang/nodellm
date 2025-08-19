@@ -498,14 +498,12 @@ export default function WorkflowBuilder() {
                 <CardContent className="pt-0 space-y-1">
                   {/* Input Ports */}
                   {node.data.inputPorts.map((port) => {
-                    const isPortHovered = canvasState.interaction.hoveredPort?.nodeId === node.id && 
-                                          canvasState.interaction.hoveredPort?.portId === port.id;
                     const isConnectionTarget = canvasState.interaction.connectionPreview?.targetNodeId === node.id &&
                                                canvasState.interaction.connectionPreview?.targetPortId === port.id;
-                    const portClasses = `w-2 h-2 rounded-full transition-all ${
-                      isPortHovered || isConnectionTarget 
-                        ? 'border-4 border-chart-2' 
-                        : 'border-2 border-chart-2/50'
+                    // CSS handles hover, JavaScript only handles connection targeting
+                    const portClasses = `w-2 h-2 rounded-full transition-all border-2 border-chart-2/50 
+                      hover:border-4 hover:border-chart-2 ${
+                      isConnectionTarget ? 'border-4 border-chart-2 ring-2 ring-chart-2/50' : ''
                     }`;
                     
                     return (
@@ -528,16 +526,12 @@ export default function WorkflowBuilder() {
                   
                   {/* Output Ports */}
                   {node.data.outputPorts.map((port) => {
-                    const isPortHovered = canvasState.interaction.hoveredPort?.nodeId === node.id && 
-                                          canvasState.interaction.hoveredPort?.portId === port.id;
                     const isConnectionSource = canvasState.interaction.connectionPreview?.sourceNodeId === node.id &&
                                                canvasState.interaction.connectionPreview?.sourcePortId === port.id;
-                    const portClasses = `w-2 h-2 rounded-full transition-all ${
-                      isConnectionSource 
-                        ? 'border-4 border-primary'
-                        : isPortHovered 
-                          ? 'border-4 border-chart-1' 
-                          : 'border-2 border-chart-1/50'
+                    // CSS handles hover, JavaScript only handles connection state
+                    const portClasses = `w-2 h-2 rounded-full transition-all border-2 border-chart-1/50 
+                      hover:border-4 hover:border-chart-1 ${
+                      isConnectionSource ? 'border-4 border-primary ring-2 ring-primary/50' : ''
                     }`;
                     
                     return (

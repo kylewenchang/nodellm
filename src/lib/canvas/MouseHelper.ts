@@ -212,12 +212,9 @@ export class MouseHelper {
   private handleMouseMove(e: MouseEvent): void {
     const canvasPos = this.screenToCanvas(e);
     
-    // Handle hover detection when not dragging or when dragging a connection
-    if (!this.mouseState.isDown || this.mouseState.dragType === 'port') {
-      this.handlePortHover(canvasPos);
-      if (!this.mouseState.isDown) {
-        return;
-      }
+    // Exit early if mouse is not down - no idle detection (CSS handles hover)
+    if (!this.mouseState.isDown) {
+      return;
     }
     
     this.updateKeyState(e);
@@ -262,36 +259,45 @@ export class MouseHelper {
     }
 
     if (this.mouseState.isDragging && this.mouseState.startPosition && previousPos) {
-      const delta = pointUtils.subtract(canvasPos, this.mouseState.startPosition);
-      
-      // Use the remembered drag type instead of re-testing hit
-      if (this.mouseState.dragType === 'node' && this.mouseState.dragNodeId) {
-        this.onInteraction({
-          type: 'node-drag-move',
-          nodeIds: [this.mouseState.dragNodeId],
-          delta,
-          currentPosition: canvasPos,
-        });
-      } else if (this.mouseState.dragType === 'port') {
-        // Check if we're over a valid drop target
-        this.onInteraction({
-          type: 'connection-drag-move',
-          currentPosition: canvasPos,
-        });
-      } else if (this.mouseState.dragType === 'canvas') {
-        if (this.mouseState.button === 0) { // Left drag - selection box
+      // Context-aware detection - only run expensive operations when needed
+      switch (this.mouseState.dragType) {
+        case 'port':
+          // Only do hit testing during connection dragging
+          const currentHit = this.hitTest(canvasPos);
           this.onInteraction({
-            type: 'selection-box-update',
-            startPosition: this.mouseState.startPosition,
+            type: 'connection-drag-move',
+            currentPosition: canvasPos,
+            currentHit, // Let CanvasController interpret what this means
+          });
+          break;
+
+        case 'node':
+          // Node dragging - no hit testing needed, just position updates
+          const delta = pointUtils.subtract(canvasPos, this.mouseState.startPosition);
+          this.onInteraction({
+            type: 'node-drag-move',
+            nodeIds: [this.mouseState.dragNodeId!],
+            delta,
             currentPosition: canvasPos,
           });
-        } else if (this.mouseState.button === 1) { // Middle drag - pan
-          const moveDelta = pointUtils.subtract(canvasPos, previousPos);
-          this.onInteraction({
-            type: 'canvas-drag-move',
-            delta: moveDelta,
-          });
-        }
+          break;
+
+        case 'canvas':
+          // Canvas operations - no hit testing needed
+          if (this.mouseState.button === 0) { // Left drag - selection box
+            this.onInteraction({
+              type: 'selection-box-update',
+              startPosition: this.mouseState.startPosition,
+              currentPosition: canvasPos,
+            });
+          } else if (this.mouseState.button === 1) { // Middle drag - pan
+            const moveDelta = pointUtils.subtract(canvasPos, previousPos);
+            this.onInteraction({
+              type: 'canvas-drag-move',
+              delta: moveDelta,
+            });
+          }
+          break;
       }
     }
   }
@@ -457,15 +463,7 @@ export class MouseHelper {
       logMouse('Mouse left canvas during drag, cancelling operations');
       this.onInteraction({ type: 'key-escape' });
     }
-    
-    // Send port hover end - CanvasController will handle clearing its hover state
-    this.onInteraction({
-      type: 'port-hover-end',
-      nodeId: '', // CanvasController will use its tracked state
-      portId: '',
-      portType: 'input', // Placeholder - CanvasController ignores this
-      position: { x: 0, y: 0 }, // Mouse is leaving, position doesn't matter
-    });
+    // No hover state to clear - CSS handles hover effects
   }
 
   // === COORDINATE TRANSFORMATION ===
@@ -480,56 +478,9 @@ export class MouseHelper {
     return this.transform.screenToCanvas(screenPoint);
   }
 
-  // === PORT HOVER DETECTION ===
-
-  private handlePortHover(position: Point): void {
-    // Early exit: only check for ports when mouse is over a node
-    let foundPort: { nodeId: string; portId: string; type: 'input' | 'output' } | null = null;
-    
-    // First check if we're over any node
-    for (const node of this.nodes) {
-      if (this.testNodeBounds(node, position)) {
-        // We're over a node, check for ports
-        const portHit = this.testNodePorts(node, position);
-        if (portHit) {
-          foundPort = {
-            nodeId: portHit.nodeId,
-            portId: portHit.portId,
-            type: portHit.type,
-          };
-        }
-        break; // Only check the first node we're over
-      }
-    }
-    
-    // Send hover events - CanvasController will manage the state tracking
-    if (foundPort) {
-      // Always send hover-start - CanvasController will filter duplicates
-      logMouse('Mouse over port', { 
-        nodeId: foundPort.nodeId, 
-        portId: foundPort.portId, 
-        position 
-      });
-      this.onInteraction({
-        type: 'port-hover-start',
-        nodeId: foundPort.nodeId,
-        portId: foundPort.portId,
-        portType: foundPort.type,
-        position,
-      });
-    } else {
-      // Send hover-end with no specific port - CanvasController will handle current state
-      this.onInteraction({
-        type: 'port-hover-end',
-        nodeId: '', // CanvasController will use its tracked state
-        portId: '',
-        portType: 'input', // Placeholder - CanvasController ignores this
-        position,
-      });
-    }
-  }
-
   // === HIT TESTING ===
+  // Port hover detection removed - CSS handles hover effects
+  // Hit testing only used during active interactions (clicks, connection dragging)
 
   private hitTest(position: Point): HitTestResult {
     Logger.time('performance', 'hit-test');

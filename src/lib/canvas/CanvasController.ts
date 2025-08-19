@@ -408,6 +408,14 @@ export class CanvasController {
     const preview = this.state.interaction.connectionPreview;
     if (!preview) return;
 
+    // Check for same-port connection attempt (treat as cancellation)
+    if (preview.sourceNodeId === targetNodeId && preview.sourcePortId === targetPortId) {
+      logConnection('Connection cancelled - same port clicked');
+      this.state.interaction.connectionPreview = null;
+      this.render();
+      return;
+    }
+
     if (this.canConnect(preview.sourceNodeId, preview.sourcePortId, targetNodeId, targetPortId)) {
       const connection: Connection = {
         id: this.generateId(),
@@ -614,7 +622,15 @@ export class CanvasController {
         break;
 
       case 'connection-drag-move':
-        this.updateConnectionPreview(interaction.currentPosition);
+        // CanvasController interprets the hit result and updates connection preview
+        if (interaction.currentHit && interaction.currentHit.type === 'port') {
+          this.updateConnectionPreview(interaction.currentPosition, {
+            nodeId: interaction.currentHit.portInfo!.nodeId,
+            portId: interaction.currentHit.portInfo!.portId
+          });
+        } else {
+          this.updateConnectionPreview(interaction.currentPosition);
+        }
         break;
 
       case 'connection-drag-end':
