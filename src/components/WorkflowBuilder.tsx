@@ -500,15 +500,15 @@ export default function WorkflowBuilder() {
                   {node.data.inputPorts.map((port) => {
                     const isConnectionTarget = canvasState.interaction.connectionPreview?.targetNodeId === node.id &&
                                                canvasState.interaction.connectionPreview?.targetPortId === port.id;
-                    // CSS handles hover only
+                    // CSS handles hover only - hover on hit area affects visual circle
                     const portClasses = `w-2 h-2 rounded-full transition-all border-2 border-chart-2/50 
-                      hover:border-4 hover:border-chart-2`;
+                      group-hover:border-4 group-hover:border-chart-2`;
                     
                     return (
                       <div key={port.id} className="text-xs flex items-center">
                         {/* Port hit area - larger invisible target */}
                         <div 
-                          className="relative flex items-center justify-center w-4 h-4 mr-1 cursor-pointer"
+                          className="group relative flex items-center justify-center w-6 h-6 mr-1 cursor-pointer"
                           data-port-id={port.id}
                           data-port-type="input"
                           data-node-id={node.id}
@@ -526,9 +526,9 @@ export default function WorkflowBuilder() {
                   {node.data.outputPorts.map((port) => {
                     const isConnectionSource = canvasState.interaction.connectionPreview?.sourceNodeId === node.id &&
                                                canvasState.interaction.connectionPreview?.sourcePortId === port.id;
-                    // CSS handles hover only
+                    // CSS handles hover only - hover on hit area affects visual circle
                     const portClasses = `w-2 h-2 rounded-full transition-all border-2 border-chart-1/50 
-                      hover:border-4 hover:border-chart-1`;
+                      group-hover:border-4 group-hover:border-chart-1`;
                     
                     return (
                       <div key={port.id} className="text-xs flex items-center justify-end">
@@ -536,7 +536,7 @@ export default function WorkflowBuilder() {
                         <span className="ml-1 text-xs text-chart-1">({port.type})</span>
                         {/* Port hit area - larger invisible target */}
                         <div 
-                          className="relative flex items-center justify-center w-4 h-4 ml-1 cursor-pointer"
+                          className="group relative flex items-center justify-center w-6 h-6 ml-1 cursor-pointer"
                           data-port-id={port.id}
                           data-port-type="output"
                           data-node-id={node.id}
