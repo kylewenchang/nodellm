@@ -500,11 +500,9 @@ export default function WorkflowBuilder() {
                   {node.data.inputPorts.map((port) => {
                     const isConnectionTarget = canvasState.interaction.connectionPreview?.targetNodeId === node.id &&
                                                canvasState.interaction.connectionPreview?.targetPortId === port.id;
-                    // CSS handles hover, JavaScript only handles connection targeting
+                    // CSS handles hover only
                     const portClasses = `w-2 h-2 rounded-full transition-all border-2 border-chart-2/50 
-                      hover:border-4 hover:border-chart-2 ${
-                      isConnectionTarget ? 'border-4 border-chart-2 ring-2 ring-chart-2/50' : ''
-                    }`;
+                      hover:border-4 hover:border-chart-2`;
                     
                     return (
                       <div key={port.id} className="text-xs flex items-center">
@@ -528,11 +526,9 @@ export default function WorkflowBuilder() {
                   {node.data.outputPorts.map((port) => {
                     const isConnectionSource = canvasState.interaction.connectionPreview?.sourceNodeId === node.id &&
                                                canvasState.interaction.connectionPreview?.sourcePortId === port.id;
-                    // CSS handles hover, JavaScript only handles connection state
+                    // CSS handles hover only
                     const portClasses = `w-2 h-2 rounded-full transition-all border-2 border-chart-1/50 
-                      hover:border-4 hover:border-chart-1 ${
-                      isConnectionSource ? 'border-4 border-primary ring-2 ring-primary/50' : ''
-                    }`;
+                      hover:border-4 hover:border-chart-1`;
                     
                     return (
                       <div key={port.id} className="text-xs flex items-center justify-end">
