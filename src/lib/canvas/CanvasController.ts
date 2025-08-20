@@ -370,14 +370,35 @@ export class CanvasController {
   // === CONNECTIONS ===
 
   startConnection(nodeId: string, portId: string, position: Point): void {
+    // Calculate the center position of the port element
+    const portElement = document.querySelector(`[data-node-id="${nodeId}"][data-port-id="${portId}"][data-port-type="output"]`);
+    let sourcePosition = position; // fallback to click position
+    
+    if (portElement) {
+      const rect = portElement.getBoundingClientRect();
+      // Find the canvas container (the div with ref={canvasRef})
+      const canvasElement = portElement.closest('.flex-1.relative');
+      if (canvasElement) {
+        const canvasRect = canvasElement.getBoundingClientRect();
+        // Calculate port center in screen coordinates relative to canvas
+        const screenCenter = {
+          x: rect.left + rect.width / 2 - canvasRect.left,
+          y: rect.top + rect.height / 2 - canvasRect.top,
+        };
+        // Convert to canvas coordinates using the transform
+        sourcePosition = this.transform.screenToCanvas(screenCenter);
+      }
+    }
+
     this.state.interaction.connectionPreview = {
       sourceNodeId: nodeId,
       sourcePortId: portId,
+      sourcePosition: { ...sourcePosition },
       currentPosition: { ...position },
       isValid: false,
     };
 
-    logConnection('Connection started', { nodeId, portId, position });
+    logConnection('Connection started', { nodeId, portId, position, sourcePosition });
     this.render();
   }
 

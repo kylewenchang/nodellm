@@ -448,19 +448,36 @@ export default function WorkflowBuilder() {
             />
           )}
 
-          {/* Connection Preview - Simple visual indicator */}
-          {canvasState.interaction.connectionPreview && (
-            <div
-              className="absolute w-1 h-1 bg-primary rounded-full pointer-events-none z-10"
-              style={{
-                left: canvasState.interaction.connectionPreview.currentPosition.x - 2,
-                top: canvasState.interaction.connectionPreview.currentPosition.y - 2,
-                boxShadow: canvasState.interaction.connectionPreview.isValid 
-                  ? '0 0 10px rgba(34, 197, 94, 0.6)' 
-                  : '0 0 10px rgba(239, 68, 68, 0.6)',
-              }}
-            />
-          )}
+          {/* Connection Preview - Line from port to cursor */}
+          {canvasState.interaction.connectionPreview && (() => {
+            const preview = canvasState.interaction.connectionPreview;
+            
+            // Calculate line properties
+            const dx = preview.currentPosition.x - preview.sourcePosition.x;
+            const dy = preview.currentPosition.y - preview.sourcePosition.y;
+            const length = Math.sqrt(dx * dx + dy * dy);
+            const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+
+            return (
+              <div
+                className="absolute pointer-events-none z-50"
+                style={{
+                  left: preview.sourcePosition.x,
+                  top: preview.sourcePosition.y,
+                  width: length,
+                  height: 2,
+                  transformOrigin: 'left center',
+                  transform: `rotate(${angle}deg)`,
+                  backgroundColor: preview.isValid 
+                    ? 'rgba(34, 197, 94, 0.8)' 
+                    : 'rgba(239, 68, 68, 0.8)',
+                  boxShadow: preview.isValid 
+                    ? '0 0 4px rgba(34, 197, 94, 0.4)' 
+                    : '0 0 4px rgba(239, 68, 68, 0.4)',
+                }}
+              />
+            );
+          })()}
 
           {workflow.nodes.length === 0 && (
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">

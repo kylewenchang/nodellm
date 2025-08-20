@@ -59,7 +59,8 @@ export interface DragOperation {
 export interface ConnectionPreview {
   sourceNodeId: string;
   sourcePortId: string;
-  currentPosition: Point;
+  sourcePosition: Point; // Center of the source port
+  currentPosition: Point; // Current cursor position
   isValid: boolean;
   targetNodeId?: string;
   targetPortId?: string;
