@@ -153,9 +153,11 @@ export class NodeManager {
       switch (op.type) {
         case 'add':
           if (op.portType === 'input' && op.port) {
-            this.addInputPort(nodeId, op.port as Omit<InputPort, 'id'>);
+            const inputPort = { ...op.port, maxConnections: 1 as const } as Omit<InputPort, 'id'>;
+            this.addInputPort(nodeId, inputPort);
           } else if (op.portType === 'output' && op.port) {
-            this.addOutputPort(nodeId, op.port as Omit<OutputPort, 'id'>);
+            const outputPort = { ...op.port, maxConnections: -1 } as Omit<OutputPort, 'id'>;
+            this.addOutputPort(nodeId, outputPort);
           }
           break;
         case 'remove':

@@ -504,9 +504,9 @@ export async function testTextNodeWorkflow() {
     connections: [
       {
         id: 'conn-1',
-        sourceNode: 'input-1',
+        source: 'input-1',
         sourcePort: 'output',
-        targetNode: 'passthrough-text',
+        target: 'passthrough-text',
         targetPort: 'input'
       }
     ]
