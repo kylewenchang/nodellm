@@ -95,37 +95,49 @@ export class MouseHelper {
 
   // === EVENT BINDING ===
 
+  // Store bound methods for proper cleanup
+  private boundHandlers = {
+    mouseDown: this.handleMouseDown.bind(this),
+    mouseUp: this.handleMouseUp.bind(this),
+    keyDown: this.handleKeyDown.bind(this),
+    keyUp: this.handleKeyUp.bind(this),
+    wheel: this.handleWheel.bind(this),
+    contextMenu: this.handleContextMenu.bind(this),
+    mouseEnter: this.handleMouseEnter.bind(this),
+    mouseLeave: this.handleMouseLeave.bind(this)
+  };
+
   private bindEvents(): void {
     // Mouse events
-    this.canvasElement.addEventListener('mousedown', this.handleMouseDown.bind(this));
+    this.canvasElement.addEventListener('mousedown', this.boundHandlers.mouseDown);
     document.addEventListener('mousemove', this.scheduleMouseMove);
-    document.addEventListener('mouseup', this.handleMouseUp.bind(this));
+    document.addEventListener('mouseup', this.boundHandlers.mouseUp);
     
     // Keyboard events for modifier keys
-    document.addEventListener('keydown', this.handleKeyDown.bind(this));
-    document.addEventListener('keyup', this.handleKeyUp.bind(this));
+    document.addEventListener('keydown', this.boundHandlers.keyDown);
+    document.addEventListener('keyup', this.boundHandlers.keyUp);
     
     // Wheel events for zooming
-    this.canvasElement.addEventListener('wheel', this.handleWheel.bind(this), { passive: false });
+    this.canvasElement.addEventListener('wheel', this.boundHandlers.wheel, { passive: false });
     
     // Context menu prevention
-    this.canvasElement.addEventListener('contextmenu', this.handleContextMenu.bind(this));
+    this.canvasElement.addEventListener('contextmenu', this.boundHandlers.contextMenu);
     
     // Focus management
-    this.canvasElement.addEventListener('mouseenter', this.handleMouseEnter.bind(this));
-    this.canvasElement.addEventListener('mouseleave', this.handleMouseLeave.bind(this));
+    this.canvasElement.addEventListener('mouseenter', this.boundHandlers.mouseEnter);
+    this.canvasElement.addEventListener('mouseleave', this.boundHandlers.mouseLeave);
   }
 
   private unbindEvents(): void {
-    this.canvasElement.removeEventListener('mousedown', this.handleMouseDown.bind(this));
+    this.canvasElement.removeEventListener('mousedown', this.boundHandlers.mouseDown);
     document.removeEventListener('mousemove', this.scheduleMouseMove);
-    document.removeEventListener('mouseup', this.handleMouseUp.bind(this));
-    document.removeEventListener('keydown', this.handleKeyDown.bind(this));
-    document.removeEventListener('keyup', this.handleKeyUp.bind(this));
-    this.canvasElement.removeEventListener('wheel', this.handleWheel.bind(this));
-    this.canvasElement.removeEventListener('contextmenu', this.handleContextMenu.bind(this));
-    this.canvasElement.removeEventListener('mouseenter', this.handleMouseEnter.bind(this));
-    this.canvasElement.removeEventListener('mouseleave', this.handleMouseLeave.bind(this));
+    document.removeEventListener('mouseup', this.boundHandlers.mouseUp);
+    document.removeEventListener('keydown', this.boundHandlers.keyDown);
+    document.removeEventListener('keyup', this.boundHandlers.keyUp);
+    this.canvasElement.removeEventListener('wheel', this.boundHandlers.wheel);
+    this.canvasElement.removeEventListener('contextmenu', this.boundHandlers.contextMenu);
+    this.canvasElement.removeEventListener('mouseenter', this.boundHandlers.mouseEnter);
+    this.canvasElement.removeEventListener('mouseleave', this.boundHandlers.mouseLeave);
   }
 
   // === RAF SCHEDULING ===
