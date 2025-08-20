@@ -113,15 +113,29 @@ class SettingsManager {
   }
 }
 
-// Global settings instance
-export const settingsManager = new SettingsManager();
+// Global settings instance - will be initialized in React component
+let settingsManagerInstance: SettingsManager | null = null;
+
+export function getSettingsManager(): SettingsManager | null {
+  return settingsManagerInstance;
+}
+
+export function initializeSettingsManager(): SettingsManager {
+  if (!settingsManagerInstance) {
+    settingsManagerInstance = new SettingsManager();
+  }
+  return settingsManagerInstance;
+}
 
 // Logging utilities
 export type LogCategory = keyof LoggingSettings['categories'];
 
 export class Logger {
   static log(category: LogCategory, message: string, ...args: any[]): void {
-    const settings = settingsManager.getSettings().logging;
+    const manager = getSettingsManager();
+    if (!manager) return; // Not initialized yet
+    
+    const settings = manager.getSettings().logging;
     
     if (!settings.enabled || !settings.categories[category]) {
       return;
@@ -147,7 +161,10 @@ export class Logger {
   }
 
   static group(category: LogCategory, title: string): void {
-    const settings = settingsManager.getSettings().logging;
+    const manager = getSettingsManager();
+    if (!manager) return;
+    
+    const settings = manager.getSettings().logging;
     if (settings.enabled && settings.categories[category]) {
       const timestamp = new Date().toISOString().substr(11, 12); // HH:MM:SS.mmm
       console.group(`[${timestamp}] [${category.toUpperCase()}] ${title}`);
@@ -155,7 +172,10 @@ export class Logger {
   }
 
   static groupCollapsed(category: LogCategory, title: string): void {
-    const settings = settingsManager.getSettings().logging;
+    const manager = getSettingsManager();
+    if (!manager) return;
+    
+    const settings = manager.getSettings().logging;
     if (settings.enabled && settings.categories[category]) {
       const timestamp = new Date().toISOString().substr(11, 12); // HH:MM:SS.mmm
       console.groupCollapsed(`[${timestamp}] [${category.toUpperCase()}] ${title}`);
@@ -163,21 +183,30 @@ export class Logger {
   }
 
   static groupEnd(category: LogCategory): void {
-    const settings = settingsManager.getSettings().logging;
+    const manager = getSettingsManager();
+    if (!manager) return;
+    
+    const settings = manager.getSettings().logging;
     if (settings.enabled && settings.categories[category]) {
       console.groupEnd();
     }
   }
 
   static time(category: LogCategory, label: string): void {
-    const settings = settingsManager.getSettings().logging;
+    const manager = getSettingsManager();
+    if (!manager) return;
+    
+    const settings = manager.getSettings().logging;
     if (settings.enabled && settings.categories[category]) {
       console.time(`[${category.toUpperCase()}] ${label}`);
     }
   }
 
   static timeEnd(category: LogCategory, label: string): void {
-    const settings = settingsManager.getSettings().logging;
+    const manager = getSettingsManager();
+    if (!manager) return;
+    
+    const settings = manager.getSettings().logging;
     if (settings.enabled && settings.categories[category]) {
       console.timeEnd(`[${category.toUpperCase()}] ${label}`);
     }

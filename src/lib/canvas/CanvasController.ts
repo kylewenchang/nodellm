@@ -2,7 +2,7 @@
 // Single controller with separated state management and logging integration
 
 import { BaseNode, Connection, Workflow } from '../types';
-import { settingsManager, logDrag, logState, logConnection, logViewport, logRawEvent, logPerformance, Logger } from '../settings';
+import { logDrag, logState, logConnection, logViewport, logRawEvent, logPerformance, Logger } from '../settings';
 import {
   CanvasState,
   InteractionState,

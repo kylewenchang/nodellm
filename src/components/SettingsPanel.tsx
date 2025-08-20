@@ -8,38 +8,50 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { X, Settings, TestTube, Activity, Grid, Mouse } from 'lucide-react';
-import { settingsManager, AppSettings, LoggingSettings, testLoggingStyles } from '@/lib/settings';
+import { getSettingsManager, AppSettings, LoggingSettings, testLoggingStyles } from '@/lib/settings';
 
 interface SettingsPanelProps {
   onClose: () => void;
 }
 
 export function SettingsPanel({ onClose }: SettingsPanelProps) {
-  const [settings, setSettings] = useState<AppSettings>(settingsManager.getSettings());
+  const [settings, setSettings] = useState<AppSettings | null>(null);
   const [testResults, setTestResults] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'logging' | 'canvas' | 'performance' | 'tests'>('logging');
 
   useEffect(() => {
+    const settingsManager = getSettingsManager();
+    if (!settingsManager) return;
+    
+    setSettings(settingsManager.getSettings());
     const unsubscribe = settingsManager.subscribe(setSettings);
     return unsubscribe;
   }, []);
 
   const updateLoggingSetting = (key: keyof LoggingSettings, value: any) => {
+    const settingsManager = getSettingsManager();
+    if (!settingsManager) return;
     settingsManager.updateLoggingSettings({ [key]: value });
   };
 
   const updateLoggingCategory = (category: keyof LoggingSettings['categories'], enabled: boolean) => {
+    const settingsManager = getSettingsManager();
+    if (!settingsManager) return;
     settingsManager.updateLoggingCategory(category, enabled);
   };
 
   const updateCanvasSetting = (key: keyof AppSettings['canvas'], value: any) => {
+    const settingsManager = getSettingsManager();
+    if (!settingsManager || !settings) return;
     settingsManager.updateSettings({
       canvas: { ...settings.canvas, [key]: value }
     });
   };
 
   const updatePerformanceSetting = (key: keyof AppSettings['performance'], value: any) => {
+    const settingsManager = getSettingsManager();
+    if (!settingsManager || !settings) return;
     settingsManager.updateSettings({
       performance: { ...settings.performance, [key]: value }
     });
@@ -302,6 +314,21 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
       </div>
     </div>
   );
+
+  if (!settings) {
+    return (
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <Card className="w-full max-w-4xl max-h-[80vh] mx-4">
+          <CardContent className="p-6 flex items-center justify-center">
+            <div className="text-center">
+              <Settings className="h-8 w-8 mx-auto mb-2 animate-spin" />
+              <p>Loading settings...</p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">

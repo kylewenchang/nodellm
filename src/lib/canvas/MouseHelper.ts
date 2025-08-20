@@ -1,7 +1,7 @@
 // MouseHelper - Lightweight event translator for the hybrid architecture
 // Converts raw mouse events to clean Interaction objects
 
-import { settingsManager, logMouse, logPerformance, logState, Logger } from '../settings';
+import { logMouse, logPerformance, logState, Logger } from '../settings';
 import {
   Interaction,
   Point,

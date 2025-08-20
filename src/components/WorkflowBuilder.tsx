@@ -10,7 +10,7 @@ import { CombineNodeExecutor } from '@/lib/nodes/CombineNode';
 import { OllamaNodeExecutor } from '@/lib/nodes/OllamaNode';
 import { CanvasController } from '@/lib/canvas/CanvasController';
 import { MouseHelper } from '@/lib/canvas/MouseHelper';
-import { settingsManager, logState, logRawEvent } from '@/lib/settings';
+import { initializeSettingsManager, getSettingsManager, logState, logRawEvent, AppSettings } from '@/lib/settings';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -80,9 +80,25 @@ export default function WorkflowBuilder() {
   const [executionResults, setExecutionResults] = useState<Map<string, any> | null>(null);
   const [isExecuting, setIsExecuting] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [settings, setSettings] = useState<AppSettings | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const mouseHelperRef = useRef<MouseHelper | null>(null);
   const { theme, setTheme } = useTheme();
+
+  // Initialize settings manager on client side
+  useEffect(() => {
+    const settingsManager = initializeSettingsManager();
+    setSettings(settingsManager.getSettings());
+    
+    // Listen for settings changes
+    const unsubscribe = settingsManager.subscribe((newSettings) => {
+      setSettings(newSettings);
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, []);
 
   // Get current state from canvas controller
   const canvasState = canvasController.getState();
@@ -97,7 +113,7 @@ export default function WorkflowBuilder() {
 
   // Initialize canvas controller and mouse helper
   useEffect(() => {
-    if (!canvasRef.current) return;
+    if (!canvasRef.current || !settings) return;
 
     // Set up render callback
     canvasController.setRenderCallback(() => {
@@ -121,7 +137,7 @@ export default function WorkflowBuilder() {
     });
 
     // Sync canvas config with current settings
-    const settings = settingsManager.getSettings();
+    if (!settings) return; // Wait for settings to load
     canvasController.updateConfig({
       snapToGrid: settings.canvas.snapToGrid,
       gridSize: settings.canvas.gridSize,
@@ -165,7 +181,7 @@ export default function WorkflowBuilder() {
       mouseHelper.destroy();
       mouseHelperRef.current = null;
     };
-  }, []); // Remove canvasController dependency to prevent re-initialization
+  }, [settings]); // Depend on settings loading
 
   const generateId = () => Math.random().toString(36).substr(2, 9);
 
@@ -406,7 +422,7 @@ export default function WorkflowBuilder() {
           onDrop={handleCanvasDrop}
         >
           {/* Grid background (if enabled) */}
-          {settingsManager.getSettings().canvas.showGrid && (
+          {settings?.canvas.showGrid && (
             <div
               className="absolute inset-0 opacity-20"
               style={{
@@ -414,7 +430,7 @@ export default function WorkflowBuilder() {
                   linear-gradient(to right, #000 1px, transparent 1px),
                   linear-gradient(to bottom, #000 1px, transparent 1px)
                 `,
-                backgroundSize: `${settingsManager.getSettings().canvas.gridSize}px ${settingsManager.getSettings().canvas.gridSize}px`,
+                backgroundSize: `${settings?.canvas.gridSize || 20}px ${settings?.canvas.gridSize || 20}px`,
               }}
             />
           )}
