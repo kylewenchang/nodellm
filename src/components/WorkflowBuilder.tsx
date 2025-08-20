@@ -165,7 +165,7 @@ export default function WorkflowBuilder() {
       mouseHelper.destroy();
       mouseHelperRef.current = null;
     };
-  }, [canvasController]);
+  }, []); // Remove canvasController dependency to prevent re-initialization
 
   const generateId = () => Math.random().toString(36).substr(2, 9);
 
