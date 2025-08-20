@@ -457,16 +457,17 @@ export default function WorkflowBuilder() {
             const dy = preview.currentPosition.y - preview.sourcePosition.y;
             const length = Math.sqrt(dx * dx + dy * dy);
             const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+            const lineWidth = 2;
 
             return (
               <div
                 className="absolute pointer-events-none z-50"
                 style={{
                   left: preview.sourcePosition.x,
-                  top: preview.sourcePosition.y,
+                  top: preview.sourcePosition.y - lineWidth / 2, // Center the line vertically
                   width: length,
-                  height: 2,
-                  transformOrigin: 'left center',
+                  height: lineWidth,
+                  transformOrigin: '0 50%', // Start from left edge, center vertically
                   transform: `rotate(${angle}deg)`,
                   backgroundColor: preview.isValid 
                     ? 'rgba(34, 197, 94, 0.8)' 
