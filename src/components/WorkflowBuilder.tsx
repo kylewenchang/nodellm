@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect, useReducer } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useReducer } from 'react';
 import { BaseNode, Workflow, NodeExecutor } from '@/lib/types';
 import { ExecutionEngine, ProgressUpdate, WorkflowEvent } from '@/lib/ExecutionEngine';
 import { TextInputNodeExecutor } from '@/lib/nodes/TextInputNode';
@@ -126,13 +126,9 @@ export default function WorkflowBuilder() {
 
   // Force re-render when execution results change to update connection line positions
   // This ensures connection lines update when node bounds change due to execution status badges
-  useEffect(() => {
-    // Small delay to ensure DOM has updated after execution status changes
-    const timeoutId = setTimeout(() => {
-      forceRender();
-    }, 10);
-    
-    return () => clearTimeout(timeoutId);
+  // Use useLayoutEffect to ensure DOM has been updated before recalculating connection positions
+  useLayoutEffect(() => {
+    forceRender();
   }, [executionResults]);
 
   // Initialize canvas controller and mouse helper
