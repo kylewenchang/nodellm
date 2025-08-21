@@ -536,7 +536,7 @@ export default function WorkflowBuilder() {
                     <Icon className="h-4 w-4 text-muted-foreground" />
                     <CardTitle className="text-sm">{node.data.label}</CardTitle>
                   </div>
-                  <CardDescription className="text-xs">ID: {node.id.slice(0, 8)}...</CardDescription>
+                  <CardDescription className="text-xs">ID: {node.id}</CardDescription>
                 </CardHeader>
                 <CardContent className="pt-0 space-y-1">
                   {/* Input Ports */}
@@ -732,7 +732,7 @@ export default function WorkflowBuilder() {
                     <div className="text-xs space-y-2">
                       {Array.from(executionResults.entries()).map(([nodeId, result]) => (
                         <div key={nodeId} className="p-2 rounded bg-muted/50">
-                          <div className="font-mono text-xs text-primary">{nodeId.slice(0, 8)}...</div>
+                          <div className="font-mono text-xs text-primary">{nodeId}</div>
                           <div className="text-muted-foreground">
                             {result.success ? '✓ Success' : '✗ Failed'}
                           </div>

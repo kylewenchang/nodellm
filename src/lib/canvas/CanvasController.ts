@@ -148,7 +148,7 @@ export class CanvasController {
       
       logState('Node added', {
         summary: `${node.type} node`,
-        nodeId: node.id.slice(0, 8),
+        nodeId: node.id,
         nodeType: node.type,
         action: "added"
       });
@@ -156,7 +156,7 @@ export class CanvasController {
       // Trigger render immediately
       this.render();
     } else {
-      logState('Node add failed', { nodeId: node.id.slice(0, 8), reason: 'Node already exists' });
+      logState('Node add failed', { nodeId: node.id, reason: 'Node already exists' });
     }
     // Engine event will still trigger, but we've already synced
   }
@@ -197,8 +197,8 @@ export class CanvasController {
       if (!this.state.interaction.selectedNodes.includes(nodeId)) {
         this.state.interaction.selectedNodes.push(nodeId);
         logState('Node added to selection', {
-          summary: `Node ${nodeId.slice(0, 8)} (total: ${this.state.interaction.selectedNodes.length})`,
-          nodeId: nodeId.slice(0, 8),
+          summary: `Node ${nodeId} (total: ${this.state.interaction.selectedNodes.length})`,
+          nodeId: nodeId,
           nodeCount: this.state.interaction.selectedNodes.length,
           action: "added_to_selection"
         });
@@ -214,8 +214,8 @@ export class CanvasController {
       
       this.state.interaction.selectedNodes = [nodeId];
       logState('Node selected', {
-        summary: `Node ${nodeId.slice(0, 8)}`,
-        nodeId: nodeId.slice(0, 8),
+        summary: `Node ${nodeId}`,
+        nodeId: nodeId,
         action: "selected"
       });
       this.render();
@@ -232,7 +232,7 @@ export class CanvasController {
     logState(nodeIds.length === 1 ? 'Node selected' : 'Multiple nodes selected', { 
       count: nodeIds.length, 
       additive,
-      nodeId: nodeIds[0]?.slice(0, 8),
+      nodeId: nodeIds[0],
       action: nodeIds.length === 1 ? "selected" : "multiple_selected"
     });
     this.render();
@@ -286,7 +286,7 @@ export class CanvasController {
 
     logState('Drag operation started', {
       summary: `${nodeIds.length} node(s) from (${Math.round(startPosition.x)}, ${Math.round(startPosition.y)})`,
-      nodeId: nodeIds[0]?.slice(0, 8),
+      nodeId: nodeIds[0],
       nodeCount: nodeIds.length,
       position: startPosition,
       action: "started"
@@ -327,7 +327,7 @@ export class CanvasController {
     const pos = this.state.interaction.dragOperation.currentPosition;
     logState('Drag in progress', {
       summary: `${nodeIds.length} node(s) to (${Math.round(pos.x)}, ${Math.round(pos.y)})`,
-      nodeId: nodeIds[0]?.slice(0, 8),
+      nodeId: nodeIds[0],
       nodeCount: nodeIds.length,
       position: { x: Math.round(pos.x), y: Math.round(pos.y) },
       delta: { x: Math.round(delta.x), y: Math.round(delta.y) },
@@ -359,7 +359,7 @@ export class CanvasController {
     
     logState('Drag completed', {
       summary: `${nodeIds.length} node(s) to (${Math.round(finalPosition.x)}, ${Math.round(finalPosition.y)})`,
-      nodeId: nodeIds[0]?.slice(0, 8),
+      nodeId: nodeIds[0],
       nodeCount: nodeIds.length,
       position: finalPosition,
       snapped: this.config.snapToGrid,
