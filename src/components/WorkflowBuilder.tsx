@@ -188,12 +188,7 @@ export default function WorkflowBuilder() {
   const generateId = () => Math.random().toString(36).substr(2, 9);
 
   const createNodeFromDefinition = (definition: NodeDefinition, x: number, y: number): BaseNode => {
-    logState('Creating node', {
-      summary: `${definition.type} node`,
-      nodeType: definition.type,
-      hasExecutor: typeof definition.createExecutor === 'function',
-      action: "creating"
-    });
+    // Don't log here - log will happen in CanvasController.addNode() based on ExecutionEngine success
     
     if (typeof definition.createExecutor !== 'function') {
       console.error('❌ createExecutor is not a function:', definition);
@@ -525,7 +520,7 @@ export default function WorkflowBuilder() {
                       ? 'ring-2 ring-blue-400 shadow-md' 
                       : 'hover:shadow-md'
                 } ${
-                  isDragging ? 'z-50' : 'z-10'
+                  isDragging ? 'z-40' : 'z-10'
                 }`}
                 style={{
                   left: node.position.x,
@@ -656,7 +651,7 @@ export default function WorkflowBuilder() {
             return (
               <div
                 key={connection.id}
-                className="absolute pointer-events-none z-30"
+                className="absolute pointer-events-none z-50"
                 style={{
                   left: sourcePos.x,
                   top: sourcePos.y - lineWidth / 2,
