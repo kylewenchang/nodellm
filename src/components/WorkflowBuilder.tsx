@@ -124,6 +124,17 @@ export default function WorkflowBuilder() {
     }
   }, [workflow, selectedNode]);
 
+  // Force re-render when execution results change to update connection line positions
+  // This ensures connection lines update when node bounds change due to execution status badges
+  useEffect(() => {
+    // Small delay to ensure DOM has updated after execution status changes
+    const timeoutId = setTimeout(() => {
+      forceRender();
+    }, 10);
+    
+    return () => clearTimeout(timeoutId);
+  }, [executionResults]);
+
   // Initialize canvas controller and mouse helper
   useEffect(() => {
     if (!canvasRef.current || !settings) return;
@@ -595,11 +606,19 @@ export default function WorkflowBuilder() {
                     );
                   })}
 
-                  {executionResults && executionResults.has(node.id) && (
-                    <div className="mt-2 px-2 py-1 bg-chart-4/20 text-chart-4 rounded text-xs font-medium">
-                      ✓ Executed
-                    </div>
-                  )}
+                  {executionResults && executionResults.has(node.id) && (() => {
+                    const result = executionResults.get(node.id);
+                    const isSuccess = result && result.success;
+                    return (
+                      <div className={`mt-2 px-2 py-1 rounded text-xs font-medium ${
+                        isSuccess 
+                          ? 'bg-chart-4/20 text-chart-4' 
+                          : 'bg-red-500/20 text-red-400'
+                      }`}>
+                        {isSuccess ? '✓ Executed' : '✗ Failed'}
+                      </div>
+                    );
+                  })()}
                 </CardContent>
               </Card>
             );
