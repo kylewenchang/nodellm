@@ -333,7 +333,7 @@ export class ExecutionEngine {
               status: NodeStatus.FAILED,
               message: result.error || 'Node execution failed'
             });
-            console.error(`Node ${nodeId} failed:`, result.error);
+            console.log(`[ERROR] Node ${nodeId} failed:`, result.error);
             break;
           } else {
             this.emitProgress({

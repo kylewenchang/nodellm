@@ -30,6 +30,14 @@ export class TextInputNodeExecutor extends NodeExecutor {
   async execute(context: ExecutionContext): Promise<ExecutionResult> {
     const config = context.config as TextInputConfig;
     
+    if (!config.text || config.text.trim() === '') {
+      return {
+        success: false,
+        outputs: {},
+        error: 'No text provided (either via input connection or configuration)'
+      };
+    }
+    
     return {
       success: true,
       outputs: {
