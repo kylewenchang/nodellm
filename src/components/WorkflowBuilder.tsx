@@ -140,6 +140,18 @@ export default function WorkflowBuilder() {
       forceRender();
     });
 
+    // Set up selection callback to sync selected node with properties panel
+    canvasController.setSelectionCallback((nodeId) => {
+      if (nodeId) {
+        const node = canvasController.getWorkflow().nodes.find(n => n.id === nodeId);
+        if (node) {
+          setSelectedNode(node);
+        }
+      } else {
+        setSelectedNode(null);
+      }
+    });
+
     // Set canvas bounds
     const rect = canvasRef.current.getBoundingClientRect();
     canvasController.setViewportBounds({

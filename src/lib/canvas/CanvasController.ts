@@ -29,6 +29,7 @@ export class CanvasController {
   private config: CanvasConfig;
   private transform: Transform;
   private renderCallback: (() => void) | null = null;
+  private selectionCallback: ((nodeId: string | null) => void) | null = null;
   private executionEngine: ExecutionEngine;
   private unsubscribeFromEngine?: () => void;
 
@@ -129,6 +130,10 @@ export class CanvasController {
     this.renderCallback = callback;
   }
 
+  setSelectionCallback(callback: (nodeId: string | null) => void): void {
+    this.selectionCallback = callback;
+  }
+
   // Workflow management - delegates to ExecutionEngine
   setWorkflow(workflow: Workflow): void {
     this.executionEngine.setWorkflow(workflow);
@@ -179,10 +184,21 @@ export class CanvasController {
       // Force immediate sync
       this.syncFromEngine();
       
+      // Check if removed node was selected before filtering
+      const wasSelected = this.state.interaction.selectedNodes.includes(nodeId);
+      
       // Clear selection if removed node was selected
       this.state.interaction.selectedNodes = this.state.interaction.selectedNodes.filter(
         id => id !== nodeId
       );
+      
+      // If the removed node was selected, notify the React component
+      if (wasSelected && this.selectionCallback) {
+        // If there are still other nodes selected, select the first one, otherwise clear selection
+        const remainingSelection = this.state.interaction.selectedNodes;
+        this.selectionCallback(remainingSelection.length > 0 ? remainingSelection[0] : null);
+      }
+      
       logState('Node removed', { nodeId });
       this.render();
     } else {
@@ -203,6 +219,7 @@ export class CanvasController {
           action: "added_to_selection"
         });
         this.render();
+        // For multiple selection, we don't call the selection callback since it expects a single node
       }
     } else {
       // Check if node is already the only selected node
@@ -219,6 +236,11 @@ export class CanvasController {
         action: "selected"
       });
       this.render();
+      
+      // Notify the React component about the selection change
+      if (this.selectionCallback) {
+        this.selectionCallback(nodeId);
+      }
     }
   }
 
@@ -255,6 +277,11 @@ export class CanvasController {
       this.state.interaction.selectedNodes = [];
       logState('Selection cleared');
       this.render();
+      
+      // Notify the React component about the selection being cleared
+      if (this.selectionCallback) {
+        this.selectionCallback(null);
+      }
     }
   }
 
