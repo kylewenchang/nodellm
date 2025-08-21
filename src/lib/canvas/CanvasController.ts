@@ -2,6 +2,7 @@
 // Single controller with separated state management and logging integration
 
 import { BaseNode, Connection, Workflow } from '../types';
+import { ExecutionEngine, WorkflowEventCallback } from '../ExecutionEngine';
 import { logDrag, logState, logConnection, logViewport, logRawEvent, logPerformance, Logger } from '../settings';
 import {
   CanvasState,
@@ -28,14 +29,30 @@ export class CanvasController {
   private config: CanvasConfig;
   private transform: Transform;
   private renderCallback: (() => void) | null = null;
+  private executionEngine: ExecutionEngine;
+  private unsubscribeFromEngine?: () => void;
 
-  constructor(initialWorkflow: Workflow = { nodes: [], connections: [] }) {
+  constructor(executionEngine: ExecutionEngine, initialWorkflow?: Workflow) {
+    this.executionEngine = executionEngine;
+    
+    // If initial workflow provided, set it in the engine
+    if (initialWorkflow) {
+      executionEngine.setWorkflow(initialWorkflow);
+    }
+    
+    // State only contains UI-specific data - no nodes/connections
     this.state = {
-      nodes: initialWorkflow.nodes,
-      connections: initialWorkflow.connections,
+      nodes: [], // Will be populated from engine
+      connections: [], // Will be populated from engine
       interaction: { ...defaultInteractionState },
       viewport: { ...defaultViewportState },
     };
+    
+    // Sync state with engine
+    this.syncFromEngine();
+    
+    // Subscribe to engine changes
+    this.unsubscribeFromEngine = executionEngine.onWorkflowEvent(this.handleEngineEvent.bind(this));
     
     this.config = { ...defaultCanvasConfig };
     this.transform = this.createTransform();
@@ -47,6 +64,35 @@ export class CanvasController {
       connectionCount: this.state.connections.length,
       action: "initialized"
     });
+  }
+  
+  // === ENGINE SYNCHRONIZATION ===
+  
+  private syncFromEngine(): void {
+    const workflow = this.executionEngine.getWorkflow();
+    this.state.nodes = [...workflow.nodes];
+    this.state.connections = [...workflow.connections];
+  }
+  
+  private handleEngineEvent: WorkflowEventCallback = (event) => {
+    switch (event.type) {
+      case 'nodeAdded':
+      case 'nodeRemoved':
+      case 'nodeUpdated':
+      case 'connectionAdded':
+      case 'connectionRemoved':
+      case 'workflowCleared':
+        // Sync UI state with engine
+        this.syncFromEngine();
+        this.render();
+        break;
+    }
+  };
+  
+  destroy(): void {
+    if (this.unsubscribeFromEngine) {
+      this.unsubscribeFromEngine();
+    }
   }
 
   // === PUBLIC API ===
@@ -61,10 +107,7 @@ export class CanvasController {
   }
 
   getWorkflow(): Workflow {
-    return {
-      nodes: [...this.state.nodes],
-      connections: [...this.state.connections]
-    };
+    return this.executionEngine.getWorkflow();
   }
 
   getSelectedNodes(): string[] {
@@ -86,48 +129,54 @@ export class CanvasController {
     this.renderCallback = callback;
   }
 
-  // Workflow management
+  // Workflow management - delegates to ExecutionEngine
   setWorkflow(workflow: Workflow): void {
-    this.state.nodes = [...workflow.nodes];
-    this.state.connections = [...workflow.connections];
+    this.executionEngine.setWorkflow(workflow);
     this.clearSelection();
     logState('Workflow set', { 
       nodeCount: workflow.nodes.length, 
       connectionCount: workflow.connections.length 
     });
-    this.render();
+    // Engine event will trigger render via handleEngineEvent
   }
 
   addNode(node: BaseNode): void {
-    this.state.nodes.push({ ...node });
-    logState('Node added', {
-      summary: `${node.type} node`,
-      nodeId: node.id.slice(0, 8),
-      nodeType: node.type,
-      action: "added"
-    });
-    this.render();
+    const success = this.executionEngine.addNode(node);
+    if (success) {
+      logState('Node added', {
+        summary: `${node.type} node`,
+        nodeId: node.id.slice(0, 8),
+        nodeType: node.type,
+        action: "added"
+      });
+    } else {
+      logState('Node add failed', { nodeId: node.id.slice(0, 8), reason: 'Node already exists' });
+    }
+    // Engine event will trigger render via handleEngineEvent
   }
 
-  updateNode(nodeId: string, updates: Partial<BaseNode>): void {
-    const nodeIndex = this.state.nodes.findIndex(n => n.id === nodeId);
-    if (nodeIndex >= 0) {
-      this.state.nodes[nodeIndex] = { ...this.state.nodes[nodeIndex], ...updates };
-      logState('Node updated', { nodeId, updates });
-      this.render();
+  updateNode(nodeId: string, updatedNode: BaseNode): void {
+    const success = this.executionEngine.updateNode(nodeId, updatedNode);
+    if (success) {
+      logState('Node updated', { nodeId, changes: 'node data' });
+    } else {
+      logState('Node update failed', { nodeId, reason: 'Node not found or ID mismatch' });
     }
+    // Engine event will trigger render via handleEngineEvent
   }
 
   removeNode(nodeId: string): void {
-    this.state.nodes = this.state.nodes.filter(n => n.id !== nodeId);
-    this.state.connections = this.state.connections.filter(
-      c => c.source !== nodeId && c.target !== nodeId
-    );
-    this.state.interaction.selectedNodes = this.state.interaction.selectedNodes.filter(
-      id => id !== nodeId
-    );
-    logState('Node removed', { nodeId });
-    this.render();
+    const success = this.executionEngine.removeNode(nodeId);
+    if (success) {
+      // Clear selection if removed node was selected
+      this.state.interaction.selectedNodes = this.state.interaction.selectedNodes.filter(
+        id => id !== nodeId
+      );
+      logState('Node removed', { nodeId });
+    } else {
+      logState('Node remove failed', { nodeId, reason: 'Node not found' });
+    }
+    // Engine event will trigger render via handleEngineEvent
   }
 
   // === NODE SELECTION ===
@@ -766,16 +815,8 @@ export class CanvasController {
   }
 
   private canConnect(sourceNodeId: string, sourcePortId: string, targetNodeId: string, targetPortId: string): boolean {
-    // Basic validation - can be enhanced with port type checking
-    if (sourceNodeId === targetNodeId) return false;
-    
-    // Check if connection already exists
-    const existing = this.state.connections.find(c => 
-      c.source === sourceNodeId && c.sourcePort === sourcePortId &&
-      c.target === targetNodeId && c.targetPort === targetPortId
-    );
-    
-    return !existing;
+    // Delegate to ExecutionEngine for validation
+    return this.executionEngine.canConnect(sourceNodeId, sourcePortId, targetNodeId, targetPortId);
   }
 
   private generateId(): string {

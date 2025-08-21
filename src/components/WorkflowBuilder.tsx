@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, useReducer } from 'react';
 import { BaseNode, Workflow, NodeExecutor } from '@/lib/types';
-import { ExecutionEngine } from '@/lib/ExecutionEngine';
+import { ExecutionEngine, ProgressUpdate, WorkflowEvent } from '@/lib/ExecutionEngine';
 import { TextInputNodeExecutor } from '@/lib/nodes/TextInputNode';
 import { TextOutputNodeExecutor } from '@/lib/nodes/TextOutputNode';
 import { TextNodeExecutor } from '@/lib/nodes/TextNode';
@@ -74,7 +74,9 @@ const NODE_DEFINITIONS: NodeDefinition[] = [
 ];
 
 export default function WorkflowBuilder() {
-  const [canvasController] = useState(() => new CanvasController());
+  // Create ExecutionEngine and CanvasController with proper dependencies
+  const [executionEngine] = useState(() => new ExecutionEngine());
+  const [canvasController] = useState(() => new CanvasController(executionEngine));
   const [, forceRender] = useReducer(x => x + 1, 0);
   const [selectedNode, setSelectedNode] = useState<BaseNode | null>(null);
   const [executionResults, setExecutionResults] = useState<Map<string, any> | null>(null);
@@ -299,21 +301,33 @@ export default function WorkflowBuilder() {
     }
   };
 
+  // Initialize ExecutionEngine with node executors
+  useEffect(() => {
+    // Register node executors with the engine
+    executionEngine.registerNodeType('text-input', new TextInputNodeExecutor());
+    executionEngine.registerNodeType('text-output', new TextOutputNodeExecutor());
+    executionEngine.registerNodeType('text', new TextNodeExecutor());
+    executionEngine.registerNodeType('combine', new CombineNodeExecutor());
+    executionEngine.registerNodeType('ollama', new OllamaNodeExecutor());
+    
+    // Subscribe to progress updates
+    const unsubscribeProgress = executionEngine.onProgress((update: ProgressUpdate) => {
+      console.log('Execution progress:', update);
+      // Future: Update UI with progress
+    });
+    
+    return () => {
+      unsubscribeProgress();
+    };
+  }, [executionEngine]);
+
   const executeWorkflow = async () => {
     setIsExecuting(true);
     setExecutionResults(null);
 
     try {
-      const engine = new ExecutionEngine();
-      
-      // Register node executors
-      engine.registerNodeType('text-input', new TextInputNodeExecutor());
-      engine.registerNodeType('text-output', new TextOutputNodeExecutor());
-      engine.registerNodeType('text', new TextNodeExecutor());
-      engine.registerNodeType('combine', new CombineNodeExecutor());
-      engine.registerNodeType('ollama', new OllamaNodeExecutor());
-
-      const results = await engine.executeWorkflow(workflow);
+      // Execute the workflow stored in the engine
+      const results = await executionEngine.executeWorkflow();
       setExecutionResults(results);
     } catch (error) {
       console.error('Execution failed:', error);
@@ -324,7 +338,7 @@ export default function WorkflowBuilder() {
   };
 
   const clearWorkflow = () => {
-    canvasController.setWorkflow({ nodes: [], connections: [] });
+    executionEngine.clearWorkflow(); // Clear from engine, canvas will sync automatically
     setSelectedNode(null);
     setExecutionResults(null);
   };
@@ -589,6 +603,71 @@ export default function WorkflowBuilder() {
                   )}
                 </CardContent>
               </Card>
+            );
+          })}
+          
+          {/* Render Persistent Connections */}
+          {workflow.connections.map((connection) => {
+            const sourceNode = workflow.nodes.find(n => n.id === connection.source);
+            const targetNode = workflow.nodes.find(n => n.id === connection.target);
+            
+            if (!sourceNode || !targetNode) return null;
+            
+            // Find port positions by querying DOM elements
+            const sourceElement = document.querySelector(
+              `[data-node-id="${connection.source}"][data-port-id="${connection.sourcePort}"][data-port-type="output"]`
+            );
+            const targetElement = document.querySelector(
+              `[data-node-id="${connection.target}"][data-port-id="${connection.targetPort}"][data-port-type="input"]`
+            );
+            
+            if (!sourceElement || !targetElement) return null;
+            
+            // Get visual circle positions
+            const sourceCircle = sourceElement.querySelector('div');
+            const targetCircle = targetElement.querySelector('div');
+            
+            if (!sourceCircle || !targetCircle) return null;
+            
+            const canvasElement = sourceElement.closest('.flex-1.relative');
+            if (!canvasElement) return null;
+            
+            const canvasRect = canvasElement.getBoundingClientRect();
+            const sourceRect = sourceCircle.getBoundingClientRect();
+            const targetRect = targetCircle.getBoundingClientRect();
+            
+            // Calculate positions relative to canvas
+            const sourcePos = {
+              x: sourceRect.left + sourceRect.width / 2 - canvasRect.left,
+              y: sourceRect.top + sourceRect.height / 2 - canvasRect.top,
+            };
+            const targetPos = {
+              x: targetRect.left + targetRect.width / 2 - canvasRect.left,
+              y: targetRect.top + targetRect.height / 2 - canvasRect.top,
+            };
+            
+            // Calculate line properties
+            const dx = targetPos.x - sourcePos.x;
+            const dy = targetPos.y - sourcePos.y;
+            const length = Math.sqrt(dx * dx + dy * dy);
+            const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+            const lineWidth = 2;
+            
+            return (
+              <div
+                key={connection.id}
+                className="absolute pointer-events-none z-30"
+                style={{
+                  left: sourcePos.x,
+                  top: sourcePos.y - lineWidth / 2,
+                  width: length,
+                  height: lineWidth,
+                  transformOrigin: '0 50%',
+                  transform: `rotate(${angle}deg)`,
+                  backgroundColor: 'rgba(34, 197, 94, 0.8)',
+                  boxShadow: '0 0 4px rgba(34, 197, 94, 0.4)',
+                }}
+              />
             );
           })}
         </div>
