@@ -143,40 +143,51 @@ export class CanvasController {
   addNode(node: BaseNode): void {
     const success = this.executionEngine.addNode(node);
     if (success) {
+      // Force immediate sync to prevent timing issues with connection validation
+      this.syncFromEngine();
+      
       logState('Node added', {
         summary: `${node.type} node`,
         nodeId: node.id.slice(0, 8),
         nodeType: node.type,
         action: "added"
       });
+      
+      // Trigger render immediately
+      this.render();
     } else {
       logState('Node add failed', { nodeId: node.id.slice(0, 8), reason: 'Node already exists' });
     }
-    // Engine event will trigger render via handleEngineEvent
+    // Engine event will still trigger, but we've already synced
   }
 
   updateNode(nodeId: string, updatedNode: BaseNode): void {
     const success = this.executionEngine.updateNode(nodeId, updatedNode);
     if (success) {
+      // Force immediate sync
+      this.syncFromEngine();
       logState('Node updated', { nodeId, changes: 'node data' });
+      this.render();
     } else {
       logState('Node update failed', { nodeId, reason: 'Node not found or ID mismatch' });
     }
-    // Engine event will trigger render via handleEngineEvent
   }
 
   removeNode(nodeId: string): void {
     const success = this.executionEngine.removeNode(nodeId);
     if (success) {
+      // Force immediate sync
+      this.syncFromEngine();
+      
       // Clear selection if removed node was selected
       this.state.interaction.selectedNodes = this.state.interaction.selectedNodes.filter(
         id => id !== nodeId
       );
       logState('Node removed', { nodeId });
+      this.render();
     } else {
       logState('Node remove failed', { nodeId, reason: 'Node not found' });
     }
-    // Engine event will trigger render via handleEngineEvent
   }
 
   // === NODE SELECTION ===
@@ -815,6 +826,20 @@ export class CanvasController {
   }
 
   private canConnect(sourceNodeId: string, sourcePortId: string, targetNodeId: string, targetPortId: string): boolean {
+    // Safety check: ensure nodes exist in local state (they should be synced with engine)
+    const sourceNode = this.state.nodes.find(n => n.id === sourceNodeId);
+    const targetNode = this.state.nodes.find(n => n.id === targetNodeId);
+    
+    if (!sourceNode || !targetNode) {
+      console.warn('CanvasController: Nodes not found in local state during validation', {
+        sourceNodeId,
+        targetNodeId,
+        sourceExists: !!sourceNode,
+        targetExists: !!targetNode
+      });
+      return false;
+    }
+    
     // Delegate to ExecutionEngine for validation
     return this.executionEngine.canConnect(sourceNodeId, sourcePortId, targetNodeId, targetPortId);
   }

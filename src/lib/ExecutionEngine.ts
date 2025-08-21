@@ -175,7 +175,13 @@ export class ExecutionEngine {
     const targetNode = this.nodes.get(connection.target);
     
     if (!sourceNode || !targetNode) {
-      console.error('Connection validation failed: Node not found');
+      console.error('Connection validation failed: Node not found', {
+        sourceNodeId: connection.source,
+        targetNodeId: connection.target,
+        sourceExists: !!sourceNode,
+        targetExists: !!targetNode,
+        availableNodes: Array.from(this.nodes.keys())
+      });
       return false;
     }
     
@@ -184,7 +190,16 @@ export class ExecutionEngine {
     const targetPort = targetNode.data.inputPorts.find(p => p.id === connection.targetPort);
     
     if (!sourcePort || !targetPort) {
-      console.error('Connection validation failed: Port not found');
+      console.error('Connection validation failed: Port not found', {
+        sourceNodeId: connection.source,
+        sourcePortId: connection.sourcePort,
+        targetNodeId: connection.target,
+        targetPortId: connection.targetPort,
+        sourcePortExists: !!sourcePort,
+        targetPortExists: !!targetPort,
+        availableSourcePorts: sourceNode.data.outputPorts.map(p => p.id),
+        availableTargetPorts: targetNode.data.inputPorts.map(p => p.id)
+      });
       return false;
     }
     
@@ -207,6 +222,11 @@ export class ExecutionEngine {
   }
   
   canConnect(sourceNodeId: string, sourcePortId: string, targetNodeId: string, targetPortId: string): boolean {
+    // Basic checks first
+    if (sourceNodeId === targetNodeId) {
+      return false; // Can't connect node to itself
+    }
+    
     const tempConnection: Connection = {
       id: 'temp-validation',
       source: sourceNodeId,
