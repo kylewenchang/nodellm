@@ -113,6 +113,17 @@ export default function WorkflowBuilder() {
     }
   });
 
+  // Update selected node when workflow changes
+  useEffect(() => {
+    if (selectedNode) {
+      const currentWorkflow = canvasController.getWorkflow();
+      const updatedNode = currentWorkflow.nodes.find(n => n.id === selectedNode.id);
+      if (updatedNode && JSON.stringify(updatedNode) !== JSON.stringify(selectedNode)) {
+        setSelectedNode(updatedNode);
+      }
+    }
+  }, [workflow, selectedNode]);
+
   // Initialize canvas controller and mouse helper
   useEffect(() => {
     if (!canvasRef.current || !settings) return;
@@ -120,13 +131,6 @@ export default function WorkflowBuilder() {
     // Set up render callback
     canvasController.setRenderCallback(() => {
       forceRender();
-      // Update selected node if it's been modified
-      if (selectedNode) {
-        const updatedNode = canvasState.nodes.find(n => n.id === selectedNode.id);
-        if (updatedNode) {
-          setSelectedNode(updatedNode);
-        }
-      }
     });
 
     // Set canvas bounds
