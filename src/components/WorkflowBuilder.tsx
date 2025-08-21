@@ -766,7 +766,24 @@ export default function WorkflowBuilder() {
                           <div className="font-mono text-xs text-primary">{nodeId}</div>
                           <div className="text-muted-foreground">
                             {result.success ? '✓ Success' : '✗ Failed'}
+                            {result.error && (
+                              <div className="text-red-400 mt-1 text-xs">
+                                Error: {result.error}
+                              </div>
+                            )}
                           </div>
+                          {result.success && result.outputs && Object.keys(result.outputs).length > 0 && (
+                            <div className="mt-2 space-y-1">
+                              {Object.entries(result.outputs).map(([outputKey, outputValue]) => (
+                                <div key={outputKey} className="text-xs">
+                                  <span className="text-muted-foreground font-mono">{outputKey}:</span>
+                                  <div className="text-foreground bg-background/50 rounded px-2 py-1 mt-1 break-words">
+                                    {typeof outputValue === 'string' ? outputValue : JSON.stringify(outputValue)}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>
