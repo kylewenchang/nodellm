@@ -368,6 +368,14 @@ export class CanvasController {
 
     this.state.interaction.dragOperation = null;
     this.render();
+    
+    // If we snapped nodes, trigger an additional render after DOM updates
+    if (this.config.snapToGrid && nodeIds.length > 0) {
+      // Use requestAnimationFrame to ensure DOM has updated before re-rendering connections
+      requestAnimationFrame(() => {
+        this.render();
+      });
+    }
   }
 
   cancelDrag(): void {
@@ -510,8 +518,13 @@ export class CanvasController {
         targetPort: targetPortId,
       };
 
-      this.state.connections.push(connection);
-      logConnection('Connection created', connection);
+      // Add to ExecutionEngine (which will emit event and sync back to local state)
+      const success = this.executionEngine.addConnection(connection);
+      if (success) {
+        logConnection('Connection created', connection);
+      } else {
+        logConnection('Connection failed to add to ExecutionEngine', connection);
+      }
     } else {
       logConnection('Connection rejected - validation failed', {
         source: preview.sourceNodeId,
@@ -534,8 +547,13 @@ export class CanvasController {
   }
 
   removeConnection(connectionId: string): void {
-    this.state.connections = this.state.connections.filter(c => c.id !== connectionId);
-    logConnection('Connection removed', { connectionId });
+    // Remove from ExecutionEngine (which will emit event and sync back to local state)
+    const success = this.executionEngine.removeConnection(connectionId);
+    if (success) {
+      logConnection('Connection removed', { connectionId });
+    } else {
+      logConnection('Connection removal failed - not found in ExecutionEngine', { connectionId });
+    }
     this.render();
   }
 
