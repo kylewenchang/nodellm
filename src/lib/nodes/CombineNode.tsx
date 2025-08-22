@@ -1,5 +1,9 @@
-import { BaseNode as IBaseNode, ExecutionContext, ExecutionResult, NodeExecutor, InputPort, OutputPort } from '../types';
+import React from 'react';
+import { BaseNode as IBaseNode, ExecutionContext, ExecutionResult, NodeExecutor, InputPort, OutputPort, NodeConfigComponent, NodeConfigProps } from '../types';
 import { BaseNode } from '../BaseNode';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export interface CombineNodeConfig {
   mode: 'concatenate' | 'join' | 'template';
@@ -90,6 +94,10 @@ export class CombineNode extends BaseNode {
 }
 
 export class CombineNodeExecutor extends NodeExecutor {
+  getConfigComponent(): NodeConfigComponent {
+    return CombineNodeConfig;
+  }
+
   getNodeDefinition(): Pick<IBaseNode, 'type' | 'data'> {
     const inputCount = 2; // Default to 2 inputs
     const inputPorts = [];
@@ -195,4 +203,47 @@ export class CombineNodeExecutor extends NodeExecutor {
       }
     };
   }
+}
+
+// Combine Node Configuration Component
+function CombineNodeConfig({ node, onConfigChange }: NodeConfigProps) {
+  const config = node.data.config as CombineNodeConfig;
+
+  const handleChange = (key: string, value: any) => {
+    onConfigChange({ [key]: value });
+  };
+
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm">Combine Configuration</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div>
+          <label className="text-sm font-medium mb-2 block">Mode</label>
+          <Select value={config.mode || 'join'} onValueChange={(value) => handleChange('mode', value)}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="join">Join with Separator</SelectItem>
+              <SelectItem value="concat">Concatenate</SelectItem>
+              <SelectItem value="template">Template</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        
+        {config.mode === 'join' && (
+          <div>
+            <label className="text-sm font-medium mb-2 block">Separator</label>
+            <Input
+              value={config.separator || ' '}
+              onChange={(e) => handleChange('separator', e.target.value)}
+              placeholder="Separator"
+            />
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
 }

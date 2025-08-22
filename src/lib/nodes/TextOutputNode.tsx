@@ -1,6 +1,12 @@
-import { BaseNode, ExecutionContext, ExecutionResult, NodeExecutor } from '../types';
+import React from 'react';
+import { BaseNode, ExecutionContext, ExecutionResult, NodeExecutor, NodeConfigComponent, NodeConfigProps } from '../types';
+import { Card, CardContent } from '@/components/ui/card';
 
 export class TextOutputNodeExecutor extends NodeExecutor {
+  getConfigComponent(): NodeConfigComponent {
+    return TextOutputNodeConfig;
+  }
+
   getNodeDefinition(): Pick<BaseNode, 'type' | 'data'> {
     return {
       type: 'text-output',
@@ -39,4 +45,15 @@ export class TextOutputNodeExecutor extends NodeExecutor {
       outputs: {}
     };
   }
+}
+
+// Text Output Node Configuration Component
+function TextOutputNodeConfig({ }: NodeConfigProps) {
+  return (
+    <Card>
+      <CardContent className="text-sm text-muted-foreground p-4">
+        No configuration options for this node type.
+      </CardContent>
+    </Card>
+  );
 }

@@ -842,112 +842,13 @@ function NodeConfigForm({ node, onConfigChange, executionResults, workflow, node
     );
   }
 
-  // Fall back to hardcoded switch statement for nodes without custom components
-  switch (node.type) {
-    case 'text-input':
-      return (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Text Content</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Textarea
-              value={config.text || ''}
-              onChange={(e) => handleChange('text', e.target.value)}
-              placeholder="Enter text content..."
-              rows={3}
-            />
-          </CardContent>
-        </Card>
-      );
-
-    case 'text':
-      // Get the execution result to check for actual input value
-      const result = executionResults?.get(node.id);
-      
-      // Check if this node has any incoming connections
-      const hasInputConnection = workflow?.connections?.some((connection: any) => 
-        connection.target === node.id && connection.targetPort === 'input'
-      ) || false;
-      
-      const actualInputValue = result?.inputs?.input;
-      
-      // Show actual input value if available, otherwise show config text
-      const displayValue = hasInputConnection && actualInputValue !== undefined 
-        ? actualInputValue 
-        : config.text || '';
-      
-      return (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Text Content</CardTitle>
-            <CardDescription className="text-xs">
-              {hasInputConnection 
-                ? 'Current input value (editable)' 
-                : 'Text to use when no input is connected'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Textarea
-              value={displayValue}
-              onChange={(e) => handleChange('text', e.target.value)}
-              placeholder={hasInputConnection 
-                ? "Edit the current input value..." 
-                : "Enter text content (used when no input connected)..."}
-              rows={3}
-            />
-            {hasInputConnection && (
-              <div className="text-xs text-muted-foreground mt-2">
-                💡 This node is receiving input from a connection. You can edit the value above.
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      );
-
-    case 'combine':
-      return (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Combine Configuration</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <label className="text-sm font-medium mb-2 block">Mode</label>
-              <Select value={config.mode || 'join'} onValueChange={(value) => handleChange('mode', value)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="join">Join with Separator</SelectItem>
-                  <SelectItem value="concat">Concatenate</SelectItem>
-                  <SelectItem value="template">Template</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            
-            {config.mode === 'join' && (
-              <div>
-                <label className="text-sm font-medium mb-2 block">Separator</label>
-                <Input
-                  value={config.separator || ' '}
-                  onChange={(e) => handleChange('separator', e.target.value)}
-                  placeholder="Separator"
-                />
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      );
-
-    default:
-      return (
-        <Card>
-          <CardContent className="text-sm text-muted-foreground p-4">
-            No configuration options for this node type.
-          </CardContent>
-        </Card>
-      );
-  }
+  // Fallback for nodes without custom components (shouldn't happen with new architecture)
+  return (
+    <Card>
+      <CardContent className="text-sm text-muted-foreground p-4">
+        No configuration component found for this node type.
+      </CardContent>
+    </Card>
+  );
 }
 

@@ -1,10 +1,17 @@
-import { BaseNode, ExecutionContext, ExecutionResult, NodeExecutor } from '../types';
+import React from 'react';
+import { BaseNode, ExecutionContext, ExecutionResult, NodeExecutor, NodeConfigComponent, NodeConfigProps } from '../types';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Textarea } from '@/components/ui/textarea';
 
 export interface TextConfig {
   text: string;
 }
 
 export class TextNodeExecutor extends NodeExecutor {
+  getConfigComponent(): NodeConfigComponent {
+    return TextNodeConfig;
+  }
+
   getNodeDefinition(): Pick<BaseNode, 'type' | 'data'> {
     return {
       type: 'text',
@@ -94,4 +101,56 @@ export class TextNodeExecutor extends NodeExecutor {
     
     return result;
   }
+}
+
+// Text Node Configuration Component
+function TextNodeConfig({ node, onConfigChange, executionResults, workflow }: NodeConfigProps) {
+  const config = node.data.config as TextConfig;
+
+  const handleChange = (key: string, value: any) => {
+    onConfigChange({ [key]: value });
+  };
+
+  // Get the execution result to check for actual input value
+  const result = executionResults?.get(node.id);
+  
+  // Check if this node has any incoming connections
+  const hasInputConnection = workflow?.connections?.some((connection: any) => 
+    connection.target === node.id && connection.targetPort === 'input'
+  ) || false;
+  
+  const actualInputValue = result?.inputs?.input;
+  
+  // Show actual input value if available, otherwise show config text
+  const displayValue = hasInputConnection && actualInputValue !== undefined 
+    ? actualInputValue 
+    : config.text || '';
+
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm">Text Content</CardTitle>
+        <CardDescription className="text-xs">
+          {hasInputConnection 
+            ? 'Current input value (editable)' 
+            : 'Text to use when no input is connected'}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Textarea
+          value={displayValue}
+          onChange={(e) => handleChange('text', e.target.value)}
+          placeholder={hasInputConnection 
+            ? "Edit the current input value..." 
+            : "Enter text content (used when no input connected)..."}
+          rows={3}
+        />
+        {hasInputConnection && (
+          <div className="text-xs text-muted-foreground mt-2">
+            💡 This node is receiving input from a connection. You can edit the value above.
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
 }
