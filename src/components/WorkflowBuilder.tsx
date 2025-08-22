@@ -731,6 +731,8 @@ export default function WorkflowBuilder() {
                     <NodeConfigForm
                       node={selectedNode}
                       onConfigChange={(config) => updateNodeConfig(selectedNode.id, config)}
+                      executionResults={executionResults}
+                      workflow={workflow}
                     />
                   </div>
 
@@ -806,9 +808,11 @@ export default function WorkflowBuilder() {
 interface NodeConfigFormProps {
   node: BaseNode;
   onConfigChange: (config: any) => void;
+  executionResults?: Map<string, any>;
+  workflow?: any;
 }
 
-function NodeConfigForm({ node, onConfigChange }: NodeConfigFormProps) {
+function NodeConfigForm({ node, onConfigChange, executionResults, workflow }: NodeConfigFormProps) {
   const config = node.data.config;
 
   const handleChange = (key: string, value: any) => {
@@ -834,21 +838,45 @@ function NodeConfigForm({ node, onConfigChange }: NodeConfigFormProps) {
       );
 
     case 'text':
+      // Get the execution result to check for actual input value
+      const result = executionResults?.get(node.id);
+      
+      // Check if this node has any incoming connections
+      const hasInputConnection = workflow?.connections?.some((connection: any) => 
+        connection.target === node.id && connection.targetPort === 'input'
+      ) || false;
+      
+      const actualInputValue = result?.inputs?.input;
+      
+      // Show actual input value if available, otherwise show config text
+      const displayValue = hasInputConnection && actualInputValue !== undefined 
+        ? actualInputValue 
+        : config.text || '';
+      
       return (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Text Content</CardTitle>
             <CardDescription className="text-xs">
-              Text to use when no input is connected
+              {hasInputConnection 
+                ? 'Current input value (editable)' 
+                : 'Text to use when no input is connected'}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <Textarea
-              value={config.text || ''}
+              value={displayValue}
               onChange={(e) => handleChange('text', e.target.value)}
-              placeholder="Enter text content (used when no input connected)..."
+              placeholder={hasInputConnection 
+                ? "Edit the current input value..." 
+                : "Enter text content (used when no input connected)..."}
               rows={3}
             />
+            {hasInputConnection && (
+              <div className="text-xs text-muted-foreground mt-2">
+                💡 This node is receiving input from a connection. You can edit the value above.
+              </div>
+            )}
           </CardContent>
         </Card>
       );

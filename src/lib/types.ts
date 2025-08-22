@@ -97,6 +97,7 @@ export interface ExecutionContext {
 export interface ExecutionResult {
   success: boolean;
   outputs: NodeData;
+  inputs?: NodeData;  // Track what inputs were provided to this node
   error?: string;
 }
 

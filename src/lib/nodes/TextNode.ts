@@ -39,9 +39,9 @@ export class TextNodeExecutor extends NodeExecutor {
     const config = context.config as TextConfig;
     const inputText = context.inputs.input;
     
-    // If we have input from a connection, use that
-    // Otherwise, use the configured text
-    const outputText = inputText || config.text;
+    // Use configured text if available, otherwise use input from connection
+    // This allows users to override input by editing the text configuration
+    const outputText = config.text || inputText;
     
     if (!outputText) {
       return {

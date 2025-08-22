@@ -426,7 +426,13 @@ export class ExecutionEngine {
     //   });
     // }
     
-    return await executor.execute(context);
+    const result = await executor.execute(context);
+    
+    // Add inputs to the result for UI display purposes
+    return {
+      ...result,
+      inputs: context.inputs
+    };
   }
   
   // === EXECUTION STATE QUERIES ===
