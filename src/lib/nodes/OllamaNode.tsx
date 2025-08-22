@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState, useEffect } from 'react';
 import { BaseNode, ExecutionContext, ExecutionResult, NodeExecutor, NodeConfigComponent, NodeConfigProps } from '../types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -5,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
+import { ImageData } from './ImageNode';
 
 export interface OllamaConfig {
   model: string;
@@ -41,10 +44,10 @@ export class OllamaNodeExecutor extends NodeExecutor {
         inputPorts: [
           {
             id: 'prompt',
-            type: 'text',
+            type: 'any',
             maxConnections: 1,
             required: true,
-            description: 'Text prompt for the AI model'
+            description: 'Text prompt or multimodal input (from CombineNode)'
           },
           {
             id: 'system',
@@ -52,6 +55,13 @@ export class OllamaNodeExecutor extends NodeExecutor {
             maxConnections: 1,
             required: false,
             description: 'System prompt (optional)'
+          },
+          {
+            id: 'images',
+            type: 'image',
+            maxConnections: 1,
+            required: false,
+            description: 'Direct image input (alternative to multimodal prompt)'
           }
         ],
         outputPorts: [
@@ -83,10 +93,11 @@ export class OllamaNodeExecutor extends NodeExecutor {
 
   async execute(context: ExecutionContext): Promise<ExecutionResult> {
     const config = context.config as OllamaConfig;
-    const prompt = context.inputs.prompt as string;
+    const promptInput = context.inputs.prompt;
     const systemPrompt = context.inputs.system as string || config.system_prompt || '';
+    const directImages = context.inputs.images as ImageData;
 
-    if (!prompt) {
+    if (!promptInput) {
       return {
         success: false,
         outputs: {},
@@ -95,7 +106,63 @@ export class OllamaNodeExecutor extends NodeExecutor {
     }
 
     try {
-      const response = await this.callOllama(prompt, systemPrompt, config);
+      // Handle multimodal input from CombineNode
+      if (typeof promptInput === 'object' && promptInput.combined) {
+        const multimodalInput = promptInput as { images: ImageData[]; text: string; combined: boolean };
+        const response = await this.callOllamaMultimodal(
+          multimodalInput.text, 
+          multimodalInput.images, 
+          systemPrompt, 
+          config
+        );
+        
+        return {
+          success: true,
+          outputs: {
+            response: response.response,
+            metadata: {
+              model: response.model,
+              total_duration: response.total_duration,
+              load_duration: response.load_duration,
+              prompt_eval_count: response.prompt_eval_count,
+              prompt_eval_duration: response.prompt_eval_duration,
+              eval_count: response.eval_count,
+              eval_duration: response.eval_duration,
+              created_at: response.created_at
+            }
+          }
+        };
+      }
+      
+      // Handle direct image input
+      if (directImages) {
+        const response = await this.callOllamaMultimodal(
+          String(promptInput), 
+          [directImages], 
+          systemPrompt, 
+          config
+        );
+        
+        return {
+          success: true,
+          outputs: {
+            response: response.response,
+            metadata: {
+              model: response.model,
+              total_duration: response.total_duration,
+              load_duration: response.load_duration,
+              prompt_eval_count: response.prompt_eval_count,
+              prompt_eval_duration: response.prompt_eval_duration,
+              eval_count: response.eval_count,
+              eval_duration: response.eval_duration,
+              created_at: response.created_at
+            }
+          }
+        };
+      }
+
+      // Handle text-only input
+      const response = await this.callOllama(String(promptInput), systemPrompt, config);
       
       return {
         success: true,
@@ -205,6 +272,49 @@ export class OllamaNodeExecutor extends NodeExecutor {
     }
 
     throw new Error('No valid response received from Ollama stream');
+  }
+
+  private async callOllamaMultimodal(
+    prompt: string, 
+    images: ImageData[], 
+    systemPrompt: string, 
+    config: OllamaConfig
+  ): Promise<OllamaResponse> {
+    const ollamaUrl = 'http://localhost:11434/api/generate';
+    
+    // Convert images to Ollama format (base64)
+    const imagePrompts = images.map(img => img.data);
+    
+    const requestBody = {
+      model: config.model,
+      prompt: prompt,
+      system: systemPrompt || undefined,
+      images: imagePrompts, // Ollama expects an array of base64 image strings
+      stream: config.stream || false,
+      options: {
+        temperature: config.temperature || 0.7,
+        num_predict: config.max_tokens || 2000
+      }
+    };
+
+    const response = await fetch(ollamaUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(requestBody),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Ollama API error: ${response.status} ${response.statusText}`);
+    }
+
+    if (config.stream) {
+      return await this.handleStreamingResponse(response);
+    } else {
+      const data = await response.json() as OllamaResponse;
+      return data;
+    }
   }
 }
 

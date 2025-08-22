@@ -1,7 +1,7 @@
 // Custom node types and interfaces for workflow system
 import React from 'react';
 
-export type PortType = 'text' | 'json' | 'file' | 'stream' | 'any';
+export type PortType = 'text' | 'json' | 'file' | 'stream' | 'image' | 'any';
 
 export interface Port {
   id: string;

@@ -8,6 +8,7 @@ import { TextOutputNodeExecutor } from '@/lib/nodes/TextOutputNode';
 import { TextNodeExecutor } from '@/lib/nodes/TextNode';
 import { CombineNodeExecutor } from '@/lib/nodes/CombineNode';
 import { OllamaNodeExecutor } from '@/lib/nodes/OllamaNode';
+import { ImageNodeExecutor } from '@/lib/nodes/ImageNode';
 import { CanvasController } from '@/lib/canvas/CanvasController';
 import { MouseHelper } from '@/lib/canvas/MouseHelper';
 import { initializeSettingsManager, getSettingsManager, logState, logRawEvent, AppSettings } from '@/lib/settings';
@@ -16,7 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Settings, Play, Trash2, Plus, Sun, Moon, Brain, Type, Combine, MessageSquare } from 'lucide-react';
+import { Settings, Play, Trash2, Plus, Sun, Moon, Brain, Type, Combine, MessageSquare, Image } from 'lucide-react';
 import { useTheme } from '@/components/theme-provider';
 import { SettingsPanel } from '@/components/SettingsPanel';
 
@@ -40,6 +41,14 @@ const NODE_DEFINITIONS: NodeDefinition[] = [
     category: 'input'
   },
   {
+    type: 'image',
+    label: 'Image Input',
+    description: 'Upload and process images',
+    createExecutor: () => new ImageNodeExecutor(),
+    icon: Image,
+    category: 'input'
+  },
+  {
     type: 'text-output',
     label: 'Text Output',
     description: 'Display text results',
@@ -58,7 +67,7 @@ const NODE_DEFINITIONS: NodeDefinition[] = [
   {
     type: 'combine',
     label: 'Combine Text',
-    description: 'Merge multiple text inputs',
+    description: 'Merge multiple inputs (text, images)',
     createExecutor: () => new CombineNodeExecutor(),
     icon: Combine,
     category: 'transform'
@@ -66,7 +75,7 @@ const NODE_DEFINITIONS: NodeDefinition[] = [
   {
     type: 'ollama',
     label: 'Ollama AI',
-    description: 'Local AI model processing',
+    description: 'Local AI model with multimodal support',
     createExecutor: () => new OllamaNodeExecutor(),
     icon: Brain,
     category: 'ai'
@@ -81,6 +90,7 @@ export default function WorkflowBuilder() {
   // Store node executors for access in configuration components
   const [nodeExecutors] = useState(() => new Map<string, NodeExecutor>([
     ['text-input', new TextInputNodeExecutor()],
+    ['image', new ImageNodeExecutor()],
     ['text-output', new TextOutputNodeExecutor()],
     ['text', new TextNodeExecutor()],
     ['combine', new CombineNodeExecutor()],

@@ -1,15 +1,19 @@
+'use client';
+
 import React from 'react';
 import { BaseNode as IBaseNode, ExecutionContext, ExecutionResult, NodeExecutor, InputPort, OutputPort, NodeConfigComponent, NodeConfigProps } from '../types';
 import { BaseNode } from '../BaseNode';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ImageData } from './ImageNode';
 
 export interface CombineNodeConfig {
-  mode: 'concatenate' | 'join' | 'template';
+  mode: 'concatenate' | 'join' | 'template' | 'multimodal';
   separator?: string;
   template?: string;
   inputCount: number; // How many input ports to create
+  multimodalTemplate?: string; // Template for combining images and text
 }
 
 export class CombineNode extends BaseNode {
@@ -18,11 +22,11 @@ export class CombineNode extends BaseNode {
     
     for (let i = 1; i <= inputCount; i++) {
       inputPorts.push({
-        id: `text${i}`,
-        type: 'text',
+        id: `input${i}`,
+        type: 'any', // Allow any type of input (text, image, etc.)
         maxConnections: 1,
         required: i <= 2, // First 2 inputs required
-        description: `Text input ${i}`
+        description: `Input ${i} (text, image, or other data)`
       });
     }
 
@@ -32,19 +36,20 @@ export class CombineNode extends BaseNode {
       outputPorts: [
         {
           id: 'output',
-          type: 'text',
+          type: 'any',
           maxConnections: -1,
           required: false,
-          description: 'Combined text output'
+          description: 'Combined output (multimodal or text)'
         }
       ],
       config: {
         mode: 'join',
         separator: ' ',
-        template: '{text1} and {text2}',
+        template: '{input1} and {input2}',
+        multimodalTemplate: 'Here is an image and text: {input1} {input2}',
         inputCount: inputCount,
         dynamicPortConfig: {
-          inputPattern: 'text{n}', // Generates text1, text2, text3...
+          inputPattern: 'input{n}', // Generates input1, input2, input3...
           minInputs: 2,
           maxInputs: -1, // Unlimited inputs
           maxOutputs: 1  // Only one output allowed
@@ -53,10 +58,10 @@ export class CombineNode extends BaseNode {
     });
   }
 
-  // Override port addition to enforce text type for combine nodes
+  // Override port addition to allow any input type for combine nodes
   addInputPort(port?: Partial<InputPort>): string {
     const id = super.addInputPort({
-      type: 'text', // Force text type for combine node
+      type: 'any', // Allow any type for multimodal support
       required: false, // Additional ports are optional
       ...port
     });
@@ -104,11 +109,11 @@ export class CombineNodeExecutor extends NodeExecutor {
     
     for (let i = 1; i <= inputCount; i++) {
       inputPorts.push({
-        id: `text${i}`,
-        type: 'text' as const,
+        id: `input${i}`,
+        type: 'any' as const,
         maxConnections: 1 as const,
         required: i <= 2, // First 2 inputs required, rest optional
-        description: `Text input ${i}`
+        description: `Input ${i} (text, image, or other data)`
       });
     }
 
@@ -120,19 +125,20 @@ export class CombineNodeExecutor extends NodeExecutor {
         outputPorts: [
           {
             id: 'output',
-            type: 'text',
+            type: 'any',
             maxConnections: -1,
             required: false,
-            description: 'Combined text output'
+            description: 'Combined output (multimodal or text)'
           }
         ],
         config: {
           mode: 'join',
           separator: ' ',
-          template: '{text1} and {text2}',
+          template: '{input1} and {input2}',
+          multimodalTemplate: 'Here is an image and text: {input1} {input2}',
           inputCount: inputCount,
           dynamicPortConfig: {
-            inputPattern: 'text{n}',
+            inputPattern: 'input{n}',
             minInputs: 2,
             maxInputs: -1,
             maxOutputs: 1
@@ -151,49 +157,67 @@ export class CombineNodeExecutor extends NodeExecutor {
     const config = context.config as CombineNodeConfig;
     const inputs = context.inputs;
     
-    // Collect all text inputs
-    const texts: string[] = [];
+    // Collect all inputs (text, images, etc.)
+    const inputData: Array<{ key: string; value: any; type: string }> = [];
+    let hasImages = false;
+    
     for (let i = 1; i <= config.inputCount; i++) {
-      const text = inputs[`text${i}`];
-      if (text !== undefined && text !== null) {
-        texts.push(String(text));
+      const inputKey = `input${i}`;
+      const value = inputs[inputKey];
+      
+      if (value !== undefined && value !== null) {
+        let type = 'text';
+        
+        // Check if it's image data
+        if (typeof value === 'object' && value.data && value.mimeType) {
+          type = 'image';
+          hasImages = true;
+        }
+        
+        inputData.push({ key: inputKey, value, type });
       }
     }
 
-    if (texts.length === 0) {
+    if (inputData.length === 0) {
       return {
         success: false,
         outputs: {},
-        error: 'No text inputs provided'
+        error: 'No inputs provided'
       };
     }
 
-    let result: string;
+    let result: any;
 
-    switch (config.mode) {
-      case 'concatenate':
-        result = texts.join('');
-        break;
-        
-      case 'join':
-        result = texts.join(config.separator || ' ');
-        break;
-        
-      case 'template':
-        result = config.template || '{text1}';
-        // Replace placeholders {text1}, {text2}, etc.
-        texts.forEach((text, index) => {
-          const placeholder = `{text${index + 1}}`;
-          result = result.replace(new RegExp(placeholder.replace(/[{}]/g, '\\$&'), 'g'), text);
-        });
-        break;
-        
-      default:
-        return {
-          success: false,
-          outputs: {},
-          error: `Unknown combine mode: ${config.mode}`
-        };
+    // If we have images, use multimodal mode
+    if (hasImages && config.mode !== 'multimodal') {
+      // Auto-switch to multimodal mode when images are present
+      result = await this.executeMultimodalCombine(inputData, config);
+    } else {
+      // Handle text-only modes
+      switch (config.mode) {
+        case 'concatenate':
+          result = this.executeConcatenate(inputData);
+          break;
+          
+        case 'join':
+          result = this.executeJoin(inputData, config.separator || ' ');
+          break;
+          
+        case 'template':
+          result = this.executeTemplate(inputData, config.template || '{input1}');
+          break;
+          
+        case 'multimodal':
+          result = await this.executeMultimodalCombine(inputData, config);
+          break;
+          
+        default:
+          return {
+            success: false,
+            outputs: {},
+            error: `Unknown combine mode: ${config.mode}`
+          };
+      }
     }
 
     return {
@@ -202,6 +226,87 @@ export class CombineNodeExecutor extends NodeExecutor {
         output: result
       }
     };
+  }
+
+  private executeConcatenate(inputData: Array<{ key: string; value: any; type: string }>): string {
+    return inputData.map(item => {
+      if (item.type === 'image') {
+        const imageData = item.value as ImageData;
+        return `[Image: ${imageData.fileName || 'untitled'}]`;
+      }
+      return String(item.value);
+    }).join('');
+  }
+
+  private executeJoin(inputData: Array<{ key: string; value: any; type: string }>, separator: string): string {
+    return inputData.map(item => {
+      if (item.type === 'image') {
+        const imageData = item.value as ImageData;
+        return `[Image: ${imageData.fileName || 'untitled'}]`;
+      }
+      return String(item.value);
+    }).join(separator);
+  }
+
+  private executeTemplate(inputData: Array<{ key: string; value: any; type: string }>, template: string): string {
+    let result = template;
+    
+    inputData.forEach(item => {
+      const placeholder = `{${item.key}}`;
+      const replacement = item.type === 'image' 
+        ? `[Image: ${(item.value as ImageData).fileName || 'untitled'}]`
+        : String(item.value);
+      
+      result = result.replace(new RegExp(placeholder.replace(/[{}]/g, '\\$&'), 'g'), replacement);
+    });
+    
+    return result;
+  }
+
+  private async executeMultimodalCombine(
+    inputData: Array<{ key: string; value: any; type: string }>, 
+    config: CombineNodeConfig
+  ): Promise<{ images: ImageData[]; text: string; combined: boolean }> {
+    const images: ImageData[] = [];
+    const texts: string[] = [];
+    
+    // Separate images and text
+    inputData.forEach(item => {
+      if (item.type === 'image') {
+        images.push(item.value as ImageData);
+      } else {
+        texts.push(String(item.value));
+      }
+    });
+
+    // Create a multimodal object for Ollama
+    const textContent = config.multimodalTemplate 
+      ? this.applyMultimodalTemplate(inputData, config.multimodalTemplate)
+      : texts.join(' ');
+
+    return {
+      images,
+      text: textContent,
+      combined: true
+    };
+  }
+
+  private applyMultimodalTemplate(
+    inputData: Array<{ key: string; value: any; type: string }>, 
+    template: string
+  ): string {
+    let result = template;
+    
+    inputData.forEach(item => {
+      const placeholder = `{${item.key}}`;
+      const replacement = item.type === 'image' 
+        ? `[Image: ${(item.value as ImageData).description || (item.value as ImageData).fileName || 'image'}]`
+        : String(item.value);
+      
+      result = result.replace(new RegExp(placeholder.replace(/[{}]/g, '\\$&'), 'g'), replacement);
+    });
+    
+    return result;
   }
 }
 
@@ -227,8 +332,9 @@ function CombineNodeConfig({ node, onConfigChange }: NodeConfigProps) {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="join">Join with Separator</SelectItem>
-              <SelectItem value="concat">Concatenate</SelectItem>
+              <SelectItem value="concatenate">Concatenate</SelectItem>
               <SelectItem value="template">Template</SelectItem>
+              <SelectItem value="multimodal">Multimodal (Image + Text)</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -241,6 +347,22 @@ function CombineNodeConfig({ node, onConfigChange }: NodeConfigProps) {
               onChange={(e) => handleChange('separator', e.target.value)}
               placeholder="Separator"
             />
+          </div>
+        )}
+
+        {(config.mode === 'template' || config.mode === 'multimodal') && (
+          <div>
+            <label className="text-sm font-medium mb-2 block">
+              {config.mode === 'multimodal' ? 'Multimodal Template' : 'Template'}
+            </label>
+            <Input
+              value={config.mode === 'multimodal' ? (config.multimodalTemplate || 'Here is an image and text: {input1} {input2}') : (config.template || '{input1}')}
+              onChange={(e) => handleChange(config.mode === 'multimodal' ? 'multimodalTemplate' : 'template', e.target.value)}
+              placeholder={config.mode === 'multimodal' ? 'Use {input1}, {input2}, etc. for placeholders' : 'Use {input1}, {input2}, etc. for placeholders'}
+            />
+            <div className="text-xs text-muted-foreground mt-1">
+              Use placeholders like {'{input1}'}, {'{input2}'} to reference inputs
+            </div>
           </div>
         )}
       </CardContent>
