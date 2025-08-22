@@ -77,6 +77,15 @@ export default function WorkflowBuilder() {
   // Create ExecutionEngine and CanvasController with proper dependencies
   const [executionEngine] = useState(() => new ExecutionEngine());
   const [canvasController] = useState(() => new CanvasController(executionEngine));
+  
+  // Store node executors for access in configuration components
+  const [nodeExecutors] = useState(() => new Map<string, NodeExecutor>([
+    ['text-input', new TextInputNodeExecutor()],
+    ['text-output', new TextOutputNodeExecutor()],
+    ['text', new TextNodeExecutor()],
+    ['combine', new CombineNodeExecutor()],
+    ['ollama', new OllamaNodeExecutor()],
+  ]));
   const [, forceRender] = useReducer(x => x + 1, 0);
   const [selectedNode, setSelectedNode] = useState<BaseNode | null>(null);
   const [executionResults, setExecutionResults] = useState<Map<string, any> | null>(null);
@@ -322,11 +331,9 @@ export default function WorkflowBuilder() {
   // Initialize ExecutionEngine with node executors
   useEffect(() => {
     // Register node executors with the engine
-    executionEngine.registerNodeType('text-input', new TextInputNodeExecutor());
-    executionEngine.registerNodeType('text-output', new TextOutputNodeExecutor());
-    executionEngine.registerNodeType('text', new TextNodeExecutor());
-    executionEngine.registerNodeType('combine', new CombineNodeExecutor());
-    executionEngine.registerNodeType('ollama', new OllamaNodeExecutor());
+    for (const [nodeType, executor] of nodeExecutors.entries()) {
+      executionEngine.registerNodeType(nodeType, executor);
+    }
     
     // Subscribe to progress updates
     const unsubscribeProgress = executionEngine.onProgress((update: ProgressUpdate) => {
@@ -733,6 +740,7 @@ export default function WorkflowBuilder() {
                       onConfigChange={(config) => updateNodeConfig(selectedNode.id, config)}
                       executionResults={executionResults}
                       workflow={workflow}
+                      nodeExecutors={nodeExecutors}
                     />
                   </div>
 
@@ -810,15 +818,31 @@ interface NodeConfigFormProps {
   onConfigChange: (config: any) => void;
   executionResults?: Map<string, any>;
   workflow?: any;
+  nodeExecutors?: Map<string, NodeExecutor>;
 }
 
-function NodeConfigForm({ node, onConfigChange, executionResults, workflow }: NodeConfigFormProps) {
+function NodeConfigForm({ node, onConfigChange, executionResults, workflow, nodeExecutors }: NodeConfigFormProps) {
   const config = node.data.config;
 
   const handleChange = (key: string, value: any) => {
     onConfigChange({ [key]: value });
   };
 
+  // Check if the node executor has a custom configuration component
+  const executor = nodeExecutors?.get(node.type);
+  if (executor?.getConfigComponent) {
+    const ConfigComponent = executor.getConfigComponent();
+    return (
+      <ConfigComponent
+        node={node}
+        onConfigChange={onConfigChange}
+        executionResults={executionResults}
+        workflow={workflow}
+      />
+    );
+  }
+
+  // Fall back to hardcoded switch statement for nodes without custom components
   switch (node.type) {
     case 'text-input':
       return (
@@ -881,56 +905,6 @@ function NodeConfigForm({ node, onConfigChange, executionResults, workflow }: No
         </Card>
       );
 
-    case 'ollama':
-      return (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm">AI Model Configuration</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div>
-              <label className="text-sm font-medium mb-2 block">Model</label>
-              <OllamaModelSelect
-                value={config.model || 'llama3.2:latest'}
-                onChange={(model) => handleChange('model', model)}
-              />
-            </div>
-            
-            <div>
-              <label className="text-sm font-medium mb-2 block">Temperature</label>
-              <Input
-                type="number"
-                step="0.1"
-                min="0"
-                max="2"
-                value={config.temperature || 0.7}
-                onChange={(e) => handleChange('temperature', parseFloat(e.target.value))}
-              />
-            </div>
-            
-            <div>
-              <label className="text-sm font-medium mb-2 block">Max Tokens</label>
-              <Input
-                type="number"
-                min="1"
-                value={config.max_tokens || 2000}
-                onChange={(e) => handleChange('max_tokens', parseInt(e.target.value))}
-              />
-            </div>
-            
-            <div>
-              <label className="text-sm font-medium mb-2 block">System Prompt</label>
-              <Textarea
-                value={config.system_prompt || ''}
-                onChange={(e) => handleChange('system_prompt', e.target.value)}
-                placeholder="System prompt..."
-                rows={2}
-              />
-            </div>
-          </CardContent>
-        </Card>
-      );
-
     case 'combine':
       return (
         <Card>
@@ -977,135 +951,3 @@ function NodeConfigForm({ node, onConfigChange, executionResults, workflow }: No
   }
 }
 
-interface OllamaModelSelectProps {
-  value: string;
-  onChange: (model: string) => void;
-}
-
-function OllamaModelSelect({ value, onChange }: OllamaModelSelectProps) {
-  const [models, setModels] = useState<Array<{ name: string; size: number; modified_at: string }>>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchModels = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await fetch('/api/ollama/models');
-      const data = await response.json();
-      
-      if (data.success) {
-        setModels(data.models);
-      } else {
-        setError(data.error || 'Failed to fetch models');
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch models');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchModels();
-  }, []);
-
-  const formatModelSize = (size: number) => {
-    const gb = size / (1024 * 1024 * 1024);
-    return gb >= 1 ? `${gb.toFixed(1)}GB` : `${(size / (1024 * 1024)).toFixed(0)}MB`;
-  };
-
-  if (error) {
-    return (
-      <div className="space-y-2">
-        <Input
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="Model name (e.g., llama3.2:latest)"
-        />
-        <div className="text-xs text-red-500">
-          {error}
-        </div>
-        <Button
-          onClick={fetchModels}
-          variant="outline"
-          size="sm"
-          className="w-full"
-        >
-          Retry
-        </Button>
-      </div>
-    );
-  }
-
-  if (loading) {
-    return (
-      <div className="space-y-2">
-        <Select disabled>
-          <SelectTrigger>
-            <SelectValue placeholder="Loading models..." />
-          </SelectTrigger>
-        </Select>
-        <div className="text-xs text-muted-foreground">
-          Fetching available models from Ollama...
-        </div>
-      </div>
-    );
-  }
-
-  if (models.length === 0) {
-    return (
-      <div className="space-y-2">
-        <Input
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="Model name (e.g., llama3.2:latest)"
-        />
-        <div className="text-xs text-muted-foreground">
-          No models found. Install a model with: ollama pull llama3.2
-        </div>
-        <Button
-          onClick={fetchModels}
-          variant="outline"
-          size="sm"
-          className="w-full"
-        >
-          Refresh
-        </Button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-2">
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger>
-          <SelectValue placeholder="Select a model" />
-        </SelectTrigger>
-        <SelectContent>
-          {models.map((model) => (
-            <SelectItem key={model.name} value={model.name}>
-              <div className="flex items-center justify-between w-full">
-                <span>{model.name}</span>
-                <span className="text-xs text-muted-foreground ml-2">
-                  {formatModelSize(model.size)}
-                </span>
-              </div>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span>{models.length} model{models.length !== 1 ? 's' : ''} available</span>
-        <Button
-          onClick={fetchModels}
-          variant="ghost"
-          size="sm"
-          className="h-auto p-0 text-xs"
-        >
-          Refresh
-        </Button>
-      </div>
-    </div>
-  );
-}

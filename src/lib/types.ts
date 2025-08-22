@@ -1,4 +1,5 @@
 // Custom node types and interfaces for workflow system
+import React from 'react';
 
 export type PortType = 'text' | 'json' | 'file' | 'stream' | 'any';
 
@@ -102,10 +103,23 @@ export interface ExecutionResult {
   error?: string;
 }
 
+// Forward declaration for React component type
+export interface NodeConfigProps {
+  node: BaseNode;
+  onConfigChange: (config: any) => void;
+  executionResults?: Map<string, any>;
+  workflow?: any;
+}
+
+export type NodeConfigComponent = React.ComponentType<NodeConfigProps>;
+
 // Node executor base class
 export abstract class NodeExecutor {
   abstract execute(context: ExecutionContext): Promise<ExecutionResult>;
   abstract getNodeDefinition(): Pick<BaseNode, 'type' | 'data'>;
+  
+  // Optional: Return a custom configuration component for this node type
+  getConfigComponent?(): NodeConfigComponent;
   
   // Optional: Create a dynamic node instance with port management capabilities
   createDynamicNode?(nodeId: string, position: { x: number; y: number }): BaseNode;
