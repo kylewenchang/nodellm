@@ -92,6 +92,7 @@ export interface ExecutionContext {
   nodeId: string;
   inputs: NodeData;
   config: NodeConfig;
+  updateConfig?: (updates: Partial<NodeConfig>) => void; // Optional callback to update config during execution
 }
 
 export interface ExecutionResult {

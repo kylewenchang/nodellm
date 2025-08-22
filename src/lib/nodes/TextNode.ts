@@ -36,14 +36,37 @@ export class TextNodeExecutor extends NodeExecutor {
   }
 
   async execute(context: ExecutionContext): Promise<ExecutionResult> {
+    console.log(`[TEXT NODE] Executing text node ${context.nodeId}`, {
+      inputText: context.inputs.input,
+      configText: (context.config as TextConfig).text,
+      hasInput: !!context.inputs.input,
+      hasConfigText: !!(context.config as TextConfig).text
+    });
+    
     const config = context.config as TextConfig;
     const inputText = context.inputs.input;
     
-    // Use configured text if available, otherwise use input from connection
-    // This allows users to override input by editing the text configuration
-    const outputText = config.text || inputText;
+    // If we have input from a connection and no user-configured text,
+    // update the config with the input so it appears in the text field for editing
+    let outputText: string;
     
-    if (!outputText) {
+    if (inputText && !config.text) {
+      // Input received and no manual override - update config immediately and use it
+      console.log(`[TEXT NODE] Updating config with input text BEFORE generating output: "${inputText}"`);
+      if (context.updateConfig) {
+        context.updateConfig({ text: inputText });
+      }
+      outputText = inputText;
+    } else if (config.text) {
+      // User has manually set text - use that (allows overriding input)
+      console.log(`[TEXT NODE] Using user-configured text: "${config.text}"`);
+      outputText = config.text;
+    } else if (inputText) {
+      // Fallback to input if config is empty
+      console.log(`[TEXT NODE] Fallback to input text: "${inputText}"`);
+      outputText = inputText;
+    } else {
+      console.log(`[TEXT NODE] No text available - failing`);
       return {
         success: false,
         outputs: {},
@@ -58,11 +81,17 @@ export class TextNodeExecutor extends NodeExecutor {
       console.log('TEXT NODE (source):', outputText);
     }
     
-    return {
+    const result = {
       success: true,
       outputs: {
         output: outputText
       }
     };
+    
+    console.log(`[TEXT NODE] Returning result:`, {
+      outputText
+    });
+    
+    return result;
   }
 }

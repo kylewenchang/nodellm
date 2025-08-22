@@ -316,13 +316,37 @@ export class ExecutionEngine {
       const context: ExecutionContext = {
         nodeId,
         inputs,
-        config: node.data.config
+        config: node.data.config,
+        updateConfig: (updates: Partial<any>) => {
+          console.log(`[EXEC] Config update callback called for node ${nodeId}:`, updates);
+          const currentNode = this.nodes.get(nodeId);
+          if (currentNode) {
+            const updatedNode = {
+              ...currentNode,
+              data: {
+                ...currentNode.data,
+                config: {
+                  ...currentNode.data.config,
+                  ...updates
+                }
+              }
+            };
+            this.updateNode(nodeId, updatedNode);
+            console.log(`[EXEC] Config updated BEFORE output generation for node ${nodeId}`);
+            // Update the context config so subsequent operations see the new config
+            context.config = updatedNode.data.config;
+          }
+        }
       };
 
-      console.log(`Executing node ${nodeId} (${node.type}):`, context);
+      console.log(`[EXEC] Starting execution of node ${nodeId} (${node.type}):`, context);
 
         try {
           const result = await this.executeNodeWithProgress(nodeId, executor, context);
+          console.log(`[EXEC] Node ${nodeId} execution completed:`, { 
+            success: result.success, 
+            outputs: result.outputs 
+          });
           results.set(nodeId, result);
           this.currentExecutionResults.set(nodeId, result);
           
@@ -426,7 +450,12 @@ export class ExecutionEngine {
     //   });
     // }
     
+    console.log(`[EXEC] Calling executor.execute() for node ${nodeId}...`);
     const result = await executor.execute(context);
+    console.log(`[EXEC] Executor returned result for node ${nodeId}:`, {
+      success: result.success,
+      outputs: result.outputs
+    });
     
     // Add inputs to the result for UI display purposes
     return {
