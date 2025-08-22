@@ -414,11 +414,14 @@ export class MouseHelper {
     switch (e.key) {
       case 'Delete':
       case 'Backspace':
-        e.preventDefault();
-        this.onInteraction({
-          type: 'key-delete',
-          selectedNodes: [], // Controller will provide the actual selected nodes
-        });
+        // Only handle delete/backspace if not typing in an input field
+        if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+          e.preventDefault();
+          this.onInteraction({
+            type: 'key-delete',
+            selectedNodes: [], // Controller will provide the actual selected nodes
+          });
+        }
         break;
         
       case 'Escape':
