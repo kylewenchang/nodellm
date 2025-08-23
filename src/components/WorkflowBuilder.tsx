@@ -271,6 +271,18 @@ export default function WorkflowBuilder() {
     canvasController.selectNode(node.id);
   };
 
+  const handleConnectionClick = (connectionId: string, additive: boolean) => {
+    console.log('🔗 Connection clicked:', connectionId);
+    canvasController.handleInteraction({
+      type: 'connection-click',
+      connectionId,
+      position: { x: 0, y: 0 }, // Position not needed for connection clicks
+      additive
+    });
+    // Clear node selection when selecting connections
+    setSelectedNode(null);
+  };
+
   const handlePaletteDragStart = (e: React.DragEvent, template: NodeDefinition) => {
     // Don't serialize the template - just the type, we'll look it up later
     e.dataTransfer.setData('application/json', JSON.stringify({
@@ -658,6 +670,7 @@ export default function WorkflowBuilder() {
           {workflow.connections.map((connection) => {
             const sourceNode = workflow.nodes.find(n => n.id === connection.source);
             const targetNode = workflow.nodes.find(n => n.id === connection.target);
+            const isSelected = canvasState.interaction.selectedConnections.includes(connection.id);
             
             if (!sourceNode || !targetNode) return null;
             
@@ -704,16 +717,30 @@ export default function WorkflowBuilder() {
             return (
               <div
                 key={connection.id}
-                className="absolute pointer-events-none z-50"
+                className={`absolute cursor-pointer z-50 ${
+                  isSelected 
+                    ? 'ring-2 ring-primary' 
+                    : 'hover:ring-2 hover:ring-blue-400'
+                }`}
                 style={{
                   left: sourcePos.x,
-                  top: sourcePos.y - lineWidth / 2,
+                  top: sourcePos.y - (lineWidth + 4) / 2, // Account for hover/selection ring
                   width: length,
-                  height: lineWidth,
+                  height: lineWidth + 4, // Make clickable area larger
                   transformOrigin: '0 50%',
                   transform: `rotate(${angle}deg)`,
-                  backgroundColor: 'rgba(34, 197, 94, 0.8)',
-                  boxShadow: '0 0 4px rgba(34, 197, 94, 0.4)',
+                  backgroundColor: isSelected 
+                    ? 'rgba(59, 130, 246, 0.8)' // Blue when selected
+                    : 'rgba(34, 197, 94, 0.8)',
+                  boxShadow: isSelected 
+                    ? '0 0 4px rgba(59, 130, 246, 0.4)'
+                    : '0 0 4px rgba(34, 197, 94, 0.4)',
+                  pointerEvents: 'auto',
+                }}
+                data-connection-id={connection.id}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleConnectionClick(connection.id, e.ctrlKey || e.metaKey);
                 }}
               />
             );

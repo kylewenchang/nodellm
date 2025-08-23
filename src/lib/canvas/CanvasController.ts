@@ -32,6 +32,8 @@ export class CanvasController {
   private selectionCallback: ((nodeId: string | null) => void) | null = null;
   private executionEngine: ExecutionEngine;
   private unsubscribeFromEngine?: () => void;
+  private clipboard: BaseNode[] = [];
+  private lastPastePosition: Point | null = null;
 
   constructor(executionEngine: ExecutionEngine, initialWorkflow?: Workflow) {
     this.executionEngine = executionEngine;
@@ -222,6 +224,9 @@ export class CanvasController {
         // For multiple selection, we don't call the selection callback since it expects a single node
       }
     } else {
+      // Clear connection selection when selecting nodes exclusively
+      this.state.interaction.selectedConnections = [];
+      
       // Check if node is already the only selected node
       if (this.state.interaction.selectedNodes.length === 1 && 
           this.state.interaction.selectedNodes[0] === nodeId) {
@@ -249,6 +254,8 @@ export class CanvasController {
       const newNodes = nodeIds.filter(id => !this.state.interaction.selectedNodes.includes(id));
       this.state.interaction.selectedNodes.push(...newNodes);
     } else {
+      // Clear connection selection when selecting nodes
+      this.state.interaction.selectedConnections = [];
       this.state.interaction.selectedNodes = [...nodeIds];
     }
     logState(nodeIds.length === 1 ? 'Node selected' : 'Multiple nodes selected', { 
@@ -264,6 +271,8 @@ export class CanvasController {
     const nodesInArea = this.state.nodes.filter(node => 
       this.isNodeInRectangle(node, area)
     );
+    // Clear connections when selecting nodes via area selection
+    this.state.interaction.selectedConnections = [];
     this.state.interaction.selectedNodes = nodesInArea.map(n => n.id);
     logState('Nodes selected in area', { 
       area, 
@@ -273,8 +282,12 @@ export class CanvasController {
   }
 
   clearSelection(): void {
-    if (this.state.interaction.selectedNodes.length > 0) {
+    const hadNodes = this.state.interaction.selectedNodes.length > 0;
+    const hadConnections = this.state.interaction.selectedConnections.length > 0;
+    
+    if (hadNodes || hadConnections) {
       this.state.interaction.selectedNodes = [];
+      this.state.interaction.selectedConnections = [];
       logState('Selection cleared');
       this.render();
       
@@ -287,6 +300,49 @@ export class CanvasController {
 
   isNodeSelected(nodeId: string): boolean {
     return this.state.interaction.selectedNodes.includes(nodeId);
+  }
+
+  // === CONNECTION SELECTION ===
+  
+  selectConnection(connectionId: string, additive: boolean = false): void {
+    if (additive) {
+      if (!this.state.interaction.selectedConnections.includes(connectionId)) {
+        this.state.interaction.selectedConnections.push(connectionId);
+        logState('Connection added to selection', {
+          summary: `Connection ${connectionId} (total: ${this.state.interaction.selectedConnections.length})`,
+          connectionId: connectionId,
+          connectionCount: this.state.interaction.selectedConnections.length,
+          action: "added_to_selection"
+        });
+        this.render();
+      }
+    } else {
+      // Clear node selection when selecting connections exclusively
+      this.state.interaction.selectedNodes = [];
+      
+      // Check if connection is already the only selected connection
+      if (this.state.interaction.selectedConnections.length === 1 && 
+          this.state.interaction.selectedConnections[0] === connectionId) {
+        return; // Already selected as the only connection
+      }
+      
+      this.state.interaction.selectedConnections = [connectionId];
+      logState('Connection selected', {
+        summary: `Connection ${connectionId}`,
+        connectionId: connectionId,
+        action: "selected"
+      });
+      this.render();
+      
+      // Clear the node selection callback since we're selecting a connection
+      if (this.selectionCallback) {
+        this.selectionCallback(null);
+      }
+    }
+  }
+
+  isConnectionSelected(connectionId: string): boolean {
+    return this.state.interaction.selectedConnections.includes(connectionId);
   }
 
   // === NODE DRAGGING ===
@@ -369,13 +425,15 @@ export class CanvasController {
       return;
     }
 
-    // Apply final positions with grid snap if enabled
+    // Apply final positions with grid snap if enabled and sync to ExecutionEngine
     nodeIds.forEach(nodeId => {
       const node = this.state.nodes.find(n => n.id === nodeId);
       if (node) {
         if (this.config.snapToGrid) {
           node.position = pointUtils.snapToGrid(node.position, this.config.gridSize);
         }
+        // Sync the final position back to ExecutionEngine
+        this.executionEngine.updateNode(nodeId, { ...node });
       }
     });
 
@@ -727,11 +785,15 @@ export class CanvasController {
         break;
 
       case 'node-drag-move':
-        this.moveNodes(interaction.nodeIds, interaction.delta);
+        // Use the nodeIds from the active drag operation, not from the interaction
+        const moveNodeIds = this.state.interaction.dragOperation?.nodeIds || interaction.nodeIds;
+        this.moveNodes(moveNodeIds, interaction.delta);
         break;
 
       case 'node-drag-end':
-        this.endDrag(interaction.nodeIds, interaction.finalPosition);
+        // Use the nodeIds from the active drag operation, not from the interaction
+        const endNodeIds = this.state.interaction.dragOperation?.nodeIds || interaction.nodeIds;
+        this.endDrag(endNodeIds, interaction.finalPosition);
         break;
 
       case 'port-click':
@@ -776,7 +838,7 @@ export class CanvasController {
         break;
 
       case 'canvas-click':
-        this.clearSelection();
+        this.clearSelection(); // This now clears both nodes and connections
         break;
 
       case 'selection-box-start':
@@ -796,7 +858,9 @@ export class CanvasController {
         break;
 
       case 'key-delete':
-        interaction.selectedNodes.forEach(nodeId => this.removeNode(nodeId));
+        // Delete currently selected nodes and connections
+        this.state.interaction.selectedNodes.forEach(nodeId => this.removeNode(nodeId));
+        this.state.interaction.selectedConnections.forEach(connectionId => this.removeConnection(connectionId));
         break;
 
       case 'key-escape':
@@ -834,11 +898,97 @@ export class CanvasController {
       case 'key-select-all':
         this.selectNodes(this.state.nodes.map(n => n.id));
         break;
+        
+      case 'key-copy':
+        this.copySelectedNodes();
+        break;
+        
+      case 'key-paste':
+        this.pasteNodes(interaction.position);
+        break;
+        
+      case 'connection-click':
+        this.selectConnection(interaction.connectionId, interaction.additive);
+        break;
 
       default:
         // TypeScript exhaustiveness check
         const _exhaustive: never = interaction;
         break;
+    }
+  }
+
+  // === CLIPBOARD OPERATIONS ===
+  
+  private copySelectedNodes(): void {
+    const selectedNodes = this.state.interaction.selectedNodes;
+    if (selectedNodes.length === 0) {
+      logState('Copy attempted with no selected nodes');
+      return;
+    }
+    
+    // Copy the selected nodes to clipboard with deep copy
+    this.clipboard = selectedNodes
+      .map(nodeId => this.state.nodes.find(n => n.id === nodeId))
+      .filter((node): node is BaseNode => node !== undefined)
+      .map(node => JSON.parse(JSON.stringify(node))); // Deep copy to avoid reference issues
+    
+    logState('Nodes copied to clipboard', {
+      summary: `${this.clipboard.length} node(s)`,
+      nodeCount: this.clipboard.length,
+      action: "copied"
+    });
+  }
+  
+  private pasteNodes(position: Point): void {
+    if (this.clipboard.length === 0) {
+      logState('Paste attempted with empty clipboard');
+      return;
+    }
+    
+    // Calculate offset from the first clipboard node to the paste position
+    const firstNode = this.clipboard[0];
+    const offset = {
+      x: position.x - firstNode.position.x,
+      y: position.y - firstNode.position.y
+    };
+    
+    // Clear current selection and prepare to select pasted nodes
+    this.clearSelection();
+    const pastedNodeIds: string[] = [];
+    
+    // Paste each node with offset position and new ID
+    this.clipboard.forEach(originalNode => {
+      const newNode: BaseNode = {
+        ...originalNode,
+        id: this.generateId(),
+        position: {
+          x: originalNode.position.x + offset.x,
+          y: originalNode.position.y + offset.y
+        }
+      };
+      
+      const success = this.executionEngine.addNode(newNode);
+      if (success) {
+        pastedNodeIds.push(newNode.id);
+      }
+    });
+    
+    // Select the newly pasted nodes
+    if (pastedNodeIds.length > 0) {
+      this.selectNodes(pastedNodeIds);
+      
+      // If only one node was pasted, update the properties panel
+      if (pastedNodeIds.length === 1 && this.selectionCallback) {
+        this.selectionCallback(pastedNodeIds[0]);
+      }
+      
+      logState('Nodes pasted from clipboard', {
+        summary: `${pastedNodeIds.length} node(s)`,
+        nodeCount: pastedNodeIds.length,
+        position: position,
+        action: "pasted"
+      });
     }
   }
 

@@ -19,6 +19,7 @@ export interface Rectangle {
 // Interaction state (what user is doing)
 export interface InteractionState {
   selectedNodes: string[];
+  selectedConnections: string[];
   dragOperation: DragOperation | null;
   connectionPreview: ConnectionPreview | null;
   selectionBox: Rectangle | null;
@@ -115,9 +116,14 @@ export type Interaction =
   | { type: 'selection-clear' }
   
   // Keyboard interactions
-  | { type: 'key-delete', selectedNodes: string[] }
+  | { type: 'key-delete', selectedNodes: string[], selectedConnections: string[] }
+  | { type: 'key-copy', selectedNodes: string[] }
+  | { type: 'key-paste', position: Point }
   | { type: 'key-escape' }
-  | { type: 'key-select-all' };
+  | { type: 'key-select-all' }
+  
+  // Connection selection interactions
+  | { type: 'connection-click', connectionId: string, position: Point, additive: boolean };
 
 // Mouse state for tracking
 export interface MouseState {
@@ -163,6 +169,7 @@ export interface CanvasConfig {
 // Default configurations
 export const defaultInteractionState: InteractionState = {
   selectedNodes: [],
+  selectedConnections: [],
   dragOperation: null,
   connectionPreview: null,
   selectionBox: null,

@@ -420,6 +420,7 @@ export class MouseHelper {
           this.onInteraction({
             type: 'key-delete',
             selectedNodes: [], // Controller will provide the actual selected nodes
+            selectedConnections: [], // Controller will provide the actual selected connections
           });
         }
         break;
@@ -438,6 +439,36 @@ export class MouseHelper {
           this.onInteraction({
             type: 'key-select-all',
           });
+        }
+        break;
+        
+      case 'c':
+      case 'C':
+        if (e.ctrlKey || e.metaKey) {
+          // Only handle copy if not typing in an input field
+          if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+            e.preventDefault();
+            this.onInteraction({
+              type: 'key-copy',
+              selectedNodes: [], // Controller will provide the actual selected nodes
+            });
+          }
+        }
+        break;
+        
+      case 'v':
+      case 'V':
+        if (e.ctrlKey || e.metaKey) {
+          // Only handle paste if not typing in an input field
+          if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+            e.preventDefault();
+            // Get current mouse position or use center of canvas as paste location
+            const pastePosition = this.mouseState.currentPosition || { x: 400, y: 300 };
+            this.onInteraction({
+              type: 'key-paste',
+              position: pastePosition,
+            });
+          }
         }
         break;
     }
