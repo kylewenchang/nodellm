@@ -717,24 +717,14 @@ export default function WorkflowBuilder() {
             return (
               <div
                 key={connection.id}
-                className={`absolute cursor-pointer z-50 ${
-                  isSelected 
-                    ? 'ring-2 ring-primary' 
-                    : 'hover:ring-2 hover:ring-blue-400'
-                }`}
+                className="absolute cursor-pointer z-50"
                 style={{
                   left: sourcePos.x,
-                  top: sourcePos.y - (lineWidth + 4) / 2, // Account for hover/selection ring
+                  top: sourcePos.y - 3, // Center the clickable area around the line
                   width: length,
-                  height: lineWidth + 4, // Make clickable area larger
+                  height: 6, // Slightly larger clickable area but not visible
                   transformOrigin: '0 50%',
                   transform: `rotate(${angle}deg)`,
-                  backgroundColor: isSelected 
-                    ? 'rgba(59, 130, 246, 0.8)' // Blue when selected
-                    : 'rgba(34, 197, 94, 0.8)',
-                  boxShadow: isSelected 
-                    ? '0 0 4px rgba(59, 130, 246, 0.4)'
-                    : '0 0 4px rgba(34, 197, 94, 0.4)',
                   pointerEvents: 'auto',
                 }}
                 data-connection-id={connection.id}
@@ -742,7 +732,27 @@ export default function WorkflowBuilder() {
                   e.stopPropagation();
                   handleConnectionClick(connection.id, e.ctrlKey || e.metaKey);
                 }}
-              />
+              >
+                {/* Actual visible line */}
+                <div
+                  className={`absolute w-full transition-all ${
+                    isSelected 
+                      ? 'shadow-md' 
+                      : 'hover:shadow-sm'
+                  }`}
+                  style={{
+                    height: lineWidth,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    backgroundColor: isSelected 
+                      ? 'rgba(59, 130, 246, 0.9)' // Blue when selected
+                      : 'rgba(34, 197, 94, 0.8)', // Green normally
+                    boxShadow: isSelected 
+                      ? '0 0 6px rgba(59, 130, 246, 0.6), 0 0 2px rgba(59, 130, 246, 0.8)'
+                      : '0 0 4px rgba(34, 197, 94, 0.4)',
+                  }}
+                />
+              </div>
             );
           })}
         </div>

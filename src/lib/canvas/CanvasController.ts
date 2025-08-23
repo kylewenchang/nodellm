@@ -34,6 +34,7 @@ export class CanvasController {
   private unsubscribeFromEngine?: () => void;
   private clipboard: BaseNode[] = [];
   private lastPastePosition: Point | null = null;
+  private lastPastePosition: Point | null = null;
 
   constructor(executionEngine: ExecutionEngine, initialWorkflow?: Workflow) {
     this.executionEngine = executionEngine;
@@ -201,10 +202,10 @@ export class CanvasController {
         this.selectionCallback(remainingSelection.length > 0 ? remainingSelection[0] : null);
       }
       
-      logState('Node removed', { nodeId });
+      logState('Node successfully removed from ExecutionEngine', { nodeId });
       this.render();
     } else {
-      logState('Node remove failed', { nodeId, reason: 'Node not found' });
+      logState('Node removal failed - not found in ExecutionEngine', { nodeId, reason: 'Node not found' });
     }
   }
 
@@ -271,12 +272,19 @@ export class CanvasController {
     const nodesInArea = this.state.nodes.filter(node => 
       this.isNodeInRectangle(node, area)
     );
-    // Clear connections when selecting nodes via area selection
-    this.state.interaction.selectedConnections = [];
+    
+    // Also select connections that intersect with the area
+    const connectionsInArea = this.state.connections.filter(connection => 
+      this.isConnectionInRectangle(connection, area)
+    );
+    
     this.state.interaction.selectedNodes = nodesInArea.map(n => n.id);
-    logState('Nodes selected in area', { 
+    this.state.interaction.selectedConnections = connectionsInArea.map(c => c.id);
+    
+    logState('Items selected in area', { 
       area, 
-      selectedCount: nodesInArea.length 
+      nodeCount: nodesInArea.length,
+      connectionCount: connectionsInArea.length 
     });
     this.render();
   }
@@ -306,7 +314,18 @@ export class CanvasController {
   
   selectConnection(connectionId: string, additive: boolean = false): void {
     if (additive) {
-      if (!this.state.interaction.selectedConnections.includes(connectionId)) {
+      // Additive mode - don't clear nodes, just add/remove connection
+      if (this.state.interaction.selectedConnections.includes(connectionId)) {
+        // Deselect if already selected
+        this.state.interaction.selectedConnections = this.state.interaction.selectedConnections.filter(id => id !== connectionId);
+        logState('Connection removed from selection', {
+          summary: `Connection ${connectionId} (total: ${this.state.interaction.selectedConnections.length})`,
+          connectionId: connectionId,
+          connectionCount: this.state.interaction.selectedConnections.length,
+          action: "removed_from_selection"
+        });
+      } else {
+        // Add to selection
         this.state.interaction.selectedConnections.push(connectionId);
         logState('Connection added to selection', {
           summary: `Connection ${connectionId} (total: ${this.state.interaction.selectedConnections.length})`,
@@ -314,10 +333,10 @@ export class CanvasController {
           connectionCount: this.state.interaction.selectedConnections.length,
           action: "added_to_selection"
         });
-        this.render();
       }
+      this.render();
     } else {
-      // Clear node selection when selecting connections exclusively
+      // Exclusive mode - clear nodes when selecting connections exclusively
       this.state.interaction.selectedNodes = [];
       
       // Check if connection is already the only selected connection
@@ -773,7 +792,10 @@ export class CanvasController {
 
     switch (interaction.type) {
       case 'node-click':
-        this.selectNode(interaction.nodeId, interaction.additive);
+        // Only select if node is not already selected (to avoid breaking multi-node drag)
+        if (interaction.additive || !this.isNodeSelected(interaction.nodeId)) {
+          this.selectNode(interaction.nodeId, interaction.additive);
+        }
         break;
 
       case 'node-drag-start':
@@ -974,13 +996,22 @@ export class CanvasController {
       }
     });
     
-    // Select the newly pasted nodes
+    // Select the newly pasted nodes - always select first node individually to trigger properties panel
     if (pastedNodeIds.length > 0) {
-      this.selectNodes(pastedNodeIds);
+      // Update clipboard positions for cascade effect (offset by 20px)
+      this.clipboard.forEach(node => {
+        node.position.x += 20;
+        node.position.y += 20;
+      });
       
-      // If only one node was pasted, update the properties panel
-      if (pastedNodeIds.length === 1 && this.selectionCallback) {
-        this.selectionCallback(pastedNodeIds[0]);
+      // Always select the first node individually to ensure properties panel updates
+      this.selectNode(pastedNodeIds[0]);
+      
+      // If multiple nodes, add the rest to selection additively
+      if (pastedNodeIds.length > 1) {
+        for (let i = 1; i < pastedNodeIds.length; i++) {
+          this.selectNode(pastedNodeIds[i], true); // additive selection
+        }
       }
       
       logState('Nodes pasted from clipboard', {
@@ -1018,6 +1049,69 @@ export class CanvasController {
   isNodeInRectangle(node: BaseNode, rect: Rectangle): boolean {
     // Simple bounding box test - could be enhanced for actual node bounds
     return rectangleUtils.contains(rect, node.position);
+  }
+
+  private isConnectionInRectangle(connection: Connection, rect: Rectangle): boolean {
+    // Find source and target nodes
+    const sourceNode = this.state.nodes.find(n => n.id === connection.source);
+    const targetNode = this.state.nodes.find(n => n.id === connection.target);
+    
+    if (!sourceNode || !targetNode) return false;
+    
+    // Check if either endpoint is in the rectangle
+    if (rectangleUtils.contains(rect, sourceNode.position) || 
+        rectangleUtils.contains(rect, targetNode.position)) {
+      return true;
+    }
+    
+    // Check if the line intersects the rectangle (simplified - just check if line crosses rectangle bounds)
+    return this.lineIntersectsRectangle(
+      sourceNode.position, 
+      targetNode.position, 
+      rect
+    );
+  }
+  
+  private lineIntersectsRectangle(start: Point, end: Point, rect: Rectangle): boolean {
+    // Simple line-rectangle intersection test
+    // Check if line intersects any of the rectangle edges
+    const rectPoints = [
+      { x: rect.x, y: rect.y }, // top-left
+      { x: rect.x + rect.width, y: rect.y }, // top-right
+      { x: rect.x + rect.width, y: rect.y + rect.height }, // bottom-right
+      { x: rect.x, y: rect.y + rect.height }, // bottom-left
+    ];
+    
+    // Check intersection with each edge of rectangle
+    for (let i = 0; i < 4; i++) {
+      const rectStart = rectPoints[i];
+      const rectEnd = rectPoints[(i + 1) % 4];
+      
+      if (this.linesIntersect(start, end, rectStart, rectEnd)) {
+        return true;
+      }
+    }
+    
+    return false;
+  }
+  
+  private linesIntersect(line1Start: Point, line1End: Point, line2Start: Point, line2End: Point): boolean {
+    // Line intersection using cross products
+    const d1 = this.crossProduct(line2End, line2Start, line1Start);
+    const d2 = this.crossProduct(line2End, line2Start, line1End);
+    const d3 = this.crossProduct(line1End, line1Start, line2Start);
+    const d4 = this.crossProduct(line1End, line1Start, line2End);
+    
+    if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
+        ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) {
+      return true;
+    }
+    
+    return false;
+  }
+  
+  private crossProduct(a: Point, b: Point, c: Point): number {
+    return (c.x - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x);
   }
 
   private canConnect(sourceNodeId: string, sourcePortId: string, targetNodeId: string, targetPortId: string): boolean {
