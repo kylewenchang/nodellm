@@ -272,15 +272,17 @@ export default function WorkflowBuilder() {
   };
 
   const handleConnectionClick = (connectionId: string, additive: boolean) => {
-    console.log('🔗 Connection clicked:', connectionId);
+    console.log('🔗 Connection clicked:', connectionId, 'additive:', additive);
     canvasController.handleInteraction({
       type: 'connection-click',
       connectionId,
       position: { x: 0, y: 0 }, // Position not needed for connection clicks
       additive
     });
-    // Clear node selection when selecting connections
-    setSelectedNode(null);
+    // Only clear node selection when doing exclusive connection selection
+    if (!additive) {
+      setSelectedNode(null);
+    }
   };
 
   const handlePaletteDragStart = (e: React.DragEvent, template: NodeDefinition) => {

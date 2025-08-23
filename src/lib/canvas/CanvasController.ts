@@ -33,8 +33,6 @@ export class CanvasController {
   private executionEngine: ExecutionEngine;
   private unsubscribeFromEngine?: () => void;
   private clipboard: BaseNode[] = [];
-  private lastPastePosition: Point | null = null;
-  private lastPastePosition: Point | null = null;
 
   constructor(executionEngine: ExecutionEngine, initialWorkflow?: Workflow) {
     this.executionEngine = executionEngine;
@@ -213,7 +211,18 @@ export class CanvasController {
   
   selectNode(nodeId: string, additive: boolean = false): void {
     if (additive) {
-      if (!this.state.interaction.selectedNodes.includes(nodeId)) {
+      // Toggle behavior in additive mode
+      if (this.state.interaction.selectedNodes.includes(nodeId)) {
+        // Remove from selection
+        this.state.interaction.selectedNodes = this.state.interaction.selectedNodes.filter(id => id !== nodeId);
+        logState('Node removed from selection', {
+          summary: `Node ${nodeId} (total: ${this.state.interaction.selectedNodes.length})`,
+          nodeId: nodeId,
+          nodeCount: this.state.interaction.selectedNodes.length,
+          action: "removed_from_selection"
+        });
+      } else {
+        // Add to selection
         this.state.interaction.selectedNodes.push(nodeId);
         logState('Node added to selection', {
           summary: `Node ${nodeId} (total: ${this.state.interaction.selectedNodes.length})`,
@@ -221,9 +230,9 @@ export class CanvasController {
           nodeCount: this.state.interaction.selectedNodes.length,
           action: "added_to_selection"
         });
-        this.render();
-        // For multiple selection, we don't call the selection callback since it expects a single node
       }
+      this.render();
+      // For multiple selection, we don't call the selection callback since it expects a single node
     } else {
       // Clear connection selection when selecting nodes exclusively
       this.state.interaction.selectedConnections = [];
@@ -998,12 +1007,6 @@ export class CanvasController {
     
     // Select the newly pasted nodes - always select first node individually to trigger properties panel
     if (pastedNodeIds.length > 0) {
-      // Update clipboard positions for cascade effect (offset by 20px)
-      this.clipboard.forEach(node => {
-        node.position.x += 20;
-        node.position.y += 20;
-      });
-      
       // Always select the first node individually to ensure properties panel updates
       this.selectNode(pastedNodeIds[0]);
       
@@ -1013,6 +1016,12 @@ export class CanvasController {
           this.selectNode(pastedNodeIds[i], true); // additive selection
         }
       }
+      
+      // Update clipboard positions for cascade effect on NEXT paste (offset by 20px)
+      this.clipboard.forEach(node => {
+        node.position.x += 20;
+        node.position.y += 20;
+      });
       
       logState('Nodes pasted from clipboard', {
         summary: `${pastedNodeIds.length} node(s)`,
