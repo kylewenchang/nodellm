@@ -277,7 +277,7 @@ export class CanvasController {
     this.render();
   }
 
-  selectNodesInArea(area: Rectangle): void {
+  selectNodesInArea(area: Rectangle, additive: boolean = false): void {
     const nodesInArea = this.state.nodes.filter(node => 
       this.isNodeInRectangle(node, area)
     );
@@ -287,14 +287,52 @@ export class CanvasController {
       this.isConnectionInRectangle(connection, area)
     );
     
-    this.state.interaction.selectedNodes = nodesInArea.map(n => n.id);
-    this.state.interaction.selectedConnections = connectionsInArea.map(c => c.id);
+    if (additive) {
+      // Toggle behavior: for each item in area, toggle its selection state
+      const nodeIdsInArea = nodesInArea.map(n => n.id);
+      const connectionIdsInArea = connectionsInArea.map(c => c.id);
+      
+      // Handle nodes - toggle each one
+      nodeIdsInArea.forEach(nodeId => {
+        if (this.state.interaction.selectedNodes.includes(nodeId)) {
+          // Remove from selection
+          this.state.interaction.selectedNodes = this.state.interaction.selectedNodes.filter(id => id !== nodeId);
+        } else {
+          // Add to selection
+          this.state.interaction.selectedNodes.push(nodeId);
+        }
+      });
+      
+      // Handle connections - toggle each one
+      connectionIdsInArea.forEach(connectionId => {
+        if (this.state.interaction.selectedConnections.includes(connectionId)) {
+          // Remove from selection
+          this.state.interaction.selectedConnections = this.state.interaction.selectedConnections.filter(id => id !== connectionId);
+        } else {
+          // Add to selection
+          this.state.interaction.selectedConnections.push(connectionId);
+        }
+      });
+      
+      logState('Items toggled in area', { 
+        area, 
+        nodeCount: nodeIdsInArea.length,
+        connectionCount: connectionIdsInArea.length,
+        totalSelectedNodes: this.state.interaction.selectedNodes.length,
+        totalSelectedConnections: this.state.interaction.selectedConnections.length
+      });
+    } else {
+      // Replace behavior (existing logic)
+      this.state.interaction.selectedNodes = nodesInArea.map(n => n.id);
+      this.state.interaction.selectedConnections = connectionsInArea.map(c => c.id);
+      
+      logState('Items selected in area', { 
+        area, 
+        nodeCount: nodesInArea.length,
+        connectionCount: connectionsInArea.length 
+      });
+    }
     
-    logState('Items selected in area', { 
-      area, 
-      nodeCount: nodesInArea.length,
-      connectionCount: connectionsInArea.length 
-    });
     this.render();
   }
 
@@ -687,9 +725,9 @@ export class CanvasController {
     this.render();
   }
 
-  endSelectionBox(): void {
+  endSelectionBox(additive: boolean = false): void {
     if (this.state.interaction.selectionBox) {
-      this.selectNodesInArea(this.state.interaction.selectionBox);
+      this.selectNodesInArea(this.state.interaction.selectionBox, additive);
       this.state.interaction.selectionBox = null;
     }
   }
@@ -881,7 +919,7 @@ export class CanvasController {
         break;
 
       case 'selection-box-end':
-        this.endSelectionBox();
+        this.endSelectionBox(interaction.additive);
         break;
 
       case 'selection-clear':

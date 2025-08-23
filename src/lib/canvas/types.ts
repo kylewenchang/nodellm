@@ -112,7 +112,7 @@ export type Interaction =
   // Selection interactions
   | { type: 'selection-box-start', position: Point }
   | { type: 'selection-box-update', startPosition: Point, currentPosition: Point }
-  | { type: 'selection-box-end', area: Rectangle }
+  | { type: 'selection-box-end', area: Rectangle, additive: boolean }
   | { type: 'selection-clear' }
   
   // Keyboard interactions

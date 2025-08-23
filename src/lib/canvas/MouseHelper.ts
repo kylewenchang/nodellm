@@ -374,6 +374,7 @@ export class MouseHelper {
               width: Math.abs(canvasPos.x - this.mouseState.startPosition.x),
               height: Math.abs(canvasPos.y - this.mouseState.startPosition.y),
             },
+            additive: this.mouseState.keys.ctrl || this.mouseState.keys.meta,
           });
         } else if (this.mouseState.button === 1) { // Middle drag end - pan
           this.onInteraction({
