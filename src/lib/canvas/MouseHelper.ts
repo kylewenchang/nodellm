@@ -420,7 +420,19 @@ export class MouseHelper {
   // === KEYBOARD EVENT HANDLERS ===
 
   private handleKeyDown(e: KeyboardEvent): void {
+    const oldCtrlMeta = this.mouseState.keys.ctrl || this.mouseState.keys.meta;
     this.updateKeyStateFromKeyboard(e);
+    const newCtrlMeta = this.mouseState.keys.ctrl || this.mouseState.keys.meta;
+    
+    // If Ctrl/Cmd state changed during active selection box, update preview immediately
+    if (oldCtrlMeta !== newCtrlMeta && this.mouseState.isDragging && this.mouseState.dragType === 'canvas' && this.mouseState.startPosition && this.mouseState.currentPosition) {
+      this.onInteraction({
+        type: 'selection-box-update',
+        startPosition: this.mouseState.startPosition,
+        currentPosition: this.mouseState.currentPosition,
+        additive: newCtrlMeta,
+      });
+    }
     
     // Handle special keys
     switch (e.key) {
@@ -487,7 +499,19 @@ export class MouseHelper {
   }
 
   private handleKeyUp(e: KeyboardEvent): void {
+    const oldCtrlMeta = this.mouseState.keys.ctrl || this.mouseState.keys.meta;
     this.updateKeyStateFromKeyboard(e);
+    const newCtrlMeta = this.mouseState.keys.ctrl || this.mouseState.keys.meta;
+    
+    // If Ctrl/Cmd state changed during active selection box, update preview immediately
+    if (oldCtrlMeta !== newCtrlMeta && this.mouseState.isDragging && this.mouseState.dragType === 'canvas' && this.mouseState.startPosition && this.mouseState.currentPosition) {
+      this.onInteraction({
+        type: 'selection-box-update',
+        startPosition: this.mouseState.startPosition,
+        currentPosition: this.mouseState.currentPosition,
+        additive: newCtrlMeta,
+      });
+    }
   }
 
   // === OTHER EVENT HANDLERS ===

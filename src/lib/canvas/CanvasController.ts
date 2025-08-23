@@ -718,6 +718,7 @@ export class CanvasController {
       height: 0,
     };
     this.state.interaction.selectionPreview = null; // Clear any existing preview
+    this.state.interaction.connectionSelectionPreview = null;
     this.render();
   }
 
@@ -728,28 +729,50 @@ export class CanvasController {
     const nodesInArea = this.state.nodes.filter(node => 
       this.isNodeInRectangle(node, this.state.interaction.selectionBox!)
     );
+    const connectionsInArea = this.state.connections.filter(connection => 
+      this.isConnectionInRectangle(connection, this.state.interaction.selectionBox!)
+    );
+    
     const nodeIdsInArea = nodesInArea.map(n => n.id);
+    const connectionIdsInArea = connectionsInArea.map(c => c.id);
     
     if (additive) {
       // In additive mode, preview = current selection with items in area toggled
-      const preview = [...this.state.interaction.selectedNodes];
+      const nodePreview = [...this.state.interaction.selectedNodes];
+      const connectionPreview = [...this.state.interaction.selectedConnections];
       
+      // Toggle nodes
       nodeIdsInArea.forEach(nodeId => {
-        const currentlySelected = preview.includes(nodeId);
+        const currentlySelected = nodePreview.includes(nodeId);
         if (currentlySelected) {
           // Remove from preview (will be deselected)
-          const index = preview.indexOf(nodeId);
-          preview.splice(index, 1);
+          const index = nodePreview.indexOf(nodeId);
+          nodePreview.splice(index, 1);
         } else {
           // Add to preview (will be selected)
-          preview.push(nodeId);
+          nodePreview.push(nodeId);
         }
       });
       
-      this.state.interaction.selectionPreview = preview;
+      // Toggle connections
+      connectionIdsInArea.forEach(connectionId => {
+        const currentlySelected = connectionPreview.includes(connectionId);
+        if (currentlySelected) {
+          // Remove from preview (will be deselected)
+          const index = connectionPreview.indexOf(connectionId);
+          connectionPreview.splice(index, 1);
+        } else {
+          // Add to preview (will be selected)
+          connectionPreview.push(connectionId);
+        }
+      });
+      
+      this.state.interaction.selectionPreview = nodePreview;
+      this.state.interaction.connectionSelectionPreview = connectionPreview;
     } else {
-      // In replace mode, preview = only nodes in area
+      // In replace mode, preview = only items in area
       this.state.interaction.selectionPreview = nodeIdsInArea;
+      this.state.interaction.connectionSelectionPreview = connectionIdsInArea;
     }
     
     this.render();
@@ -760,6 +783,7 @@ export class CanvasController {
       this.selectNodesInArea(this.state.interaction.selectionBox, additive);
       this.state.interaction.selectionBox = null;
       this.state.interaction.selectionPreview = null;
+      this.state.interaction.connectionSelectionPreview = null;
     }
   }
 
@@ -972,6 +996,7 @@ export class CanvasController {
         if (this.state.interaction.selectionBox) {
           this.state.interaction.selectionBox = null;
           this.state.interaction.selectionPreview = null;
+          this.state.interaction.connectionSelectionPreview = null;
           this.render();
         }
         break;

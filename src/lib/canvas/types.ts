@@ -24,6 +24,7 @@ export interface InteractionState {
   connectionPreview: ConnectionPreview | null;
   selectionBox: Rectangle | null;
   selectionPreview: string[] | null; // Preview of what nodes will be selected after selection-box operation
+  connectionSelectionPreview: string[] | null; // Preview of what connections will be selected after selection-box operation
   hoveredPort: { nodeId: string; portId: string; portType: 'input' | 'output' } | null;
 }
 
@@ -175,6 +176,7 @@ export const defaultInteractionState: InteractionState = {
   connectionPreview: null,
   selectionBox: null,
   selectionPreview: null,
+  connectionSelectionPreview: null,
   hoveredPort: null,
 };
 

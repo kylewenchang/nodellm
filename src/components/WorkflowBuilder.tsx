@@ -558,14 +558,22 @@ export default function WorkflowBuilder() {
               // We have an active selection preview - use that for visual state
               const willBeSelected = canvasState.interaction.selectionPreview.includes(node.id);
               
-              if (isSelected && willBeSelected) {
-                visualState = 'selected'; // Currently selected, will stay selected
-              } else if (isSelected && !willBeSelected) {
-                visualState = 'will-deselect'; // Currently selected, will be deselected
-              } else if (!isSelected && willBeSelected) {
-                visualState = 'will-select'; // Currently not selected, will be selected
+              if (willBeSelected) {
+                visualState = isSelected ? 'selected' : 'will-select'; // Will be selected (blue if already selected, green if new)
               } else {
-                visualState = 'normal'; // Currently not selected, will stay not selected
+                // Will not be selected - but only show "will-deselect" in additive mode
+                // In non-additive mode, unselected items should just appear normal
+                if (isSelected) {
+                  // Determine if we're in additive mode by checking if selection preview differs from in-box selection
+                  // In additive mode, preview considers toggles. In non-additive mode, preview equals in-box selection
+                  const inSelectionBox = canvasState.interaction.selectionBox && 
+                    canvasController.isNodeInRectangle(node, canvasState.interaction.selectionBox);
+                  const isAdditive = inSelectionBox && !willBeSelected; // If in box but won't be selected, we're toggling (additive)
+                  
+                  visualState = isAdditive ? 'will-deselect' : 'normal';
+                } else {
+                  visualState = 'normal';
+                }
               }
             } else {
               // No preview active, use current selection state
@@ -679,6 +687,32 @@ export default function WorkflowBuilder() {
             const targetNode = workflow.nodes.find(n => n.id === connection.target);
             const isSelected = canvasState.interaction.selectedConnections.includes(connection.id);
             
+            // Determine visual state based on selection preview for connections
+            let connectionVisualState = 'normal';
+            if (canvasState.interaction.connectionSelectionPreview) {
+              // We have an active selection preview - use that for visual state
+              const willBeSelected = canvasState.interaction.connectionSelectionPreview.includes(connection.id);
+              
+              if (willBeSelected) {
+                connectionVisualState = isSelected ? 'selected' : 'will-select'; // Will be selected (blue if already selected, green if new)
+              } else {
+                // Will not be selected - but only show "will-deselect" in additive mode
+                if (isSelected) {
+                  // Determine if we're in additive mode by checking if connection intersects box but won't be selected
+                  const inSelectionBox = canvasState.interaction.selectionBox && 
+                    canvasController.isConnectionInRectangle(connection, canvasState.interaction.selectionBox);
+                  const isAdditive = inSelectionBox && !willBeSelected; // If in box but won't be selected, we're toggling (additive)
+                  
+                  connectionVisualState = isAdditive ? 'will-deselect' : 'normal';
+                } else {
+                  connectionVisualState = 'normal';
+                }
+              }
+            } else {
+              // No preview active, use current selection state
+              connectionVisualState = isSelected ? 'selected' : 'normal';
+            }
+            
             if (!sourceNode || !targetNode) return null;
             
             // Find port positions by querying DOM elements
@@ -747,12 +781,20 @@ export default function WorkflowBuilder() {
                     height: lineWidth,
                     top: '50%',
                     transform: 'translateY(-50%)',
-                    backgroundColor: isSelected 
+                    backgroundColor: connectionVisualState === 'selected'
                       ? 'rgba(59, 130, 246, 0.9)' // Blue when selected
-                      : 'rgba(34, 197, 94, 0.8)', // Green normally
-                    boxShadow: isSelected 
+                      : connectionVisualState === 'will-select'
+                        ? 'rgba(34, 197, 94, 0.8)' // Green when will be selected
+                        : connectionVisualState === 'will-deselect'
+                          ? 'rgba(239, 68, 68, 0.6)' // Red when will be deselected
+                          : 'rgba(255, 255, 255, 0.8)', // White normally
+                    boxShadow: connectionVisualState === 'selected'
                       ? '0 0 6px rgba(59, 130, 246, 0.6), 0 0 2px rgba(59, 130, 246, 0.8)'
-                      : '0 0 4px rgba(34, 197, 94, 0.4)',
+                      : connectionVisualState === 'will-select'
+                        ? '0 0 4px rgba(34, 197, 94, 0.4)'
+                        : connectionVisualState === 'will-deselect'
+                          ? '0 0 4px rgba(239, 68, 68, 0.4)'
+                          : '0 0 2px rgba(255, 255, 255, 0.3)',
                   }}
                 />
               </div>
