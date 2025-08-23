@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, useLayoutEffect, useReducer } from 'react';
 import { BaseNode, Workflow, NodeExecutor } from '@/lib/types';
-import { ExecutionEngine, ProgressUpdate, WorkflowEvent } from '@/lib/ExecutionEngine';
+import { ExecutionEngine, ProgressUpdate, WorkflowEvent, NodeStatus } from '@/lib/ExecutionEngine';
 import { TextInputNodeExecutor } from '@/lib/nodes/TextInputNode';
 import { TextOutputNodeExecutor } from '@/lib/nodes/TextOutputNode';
 import { TextNodeExecutor } from '@/lib/nodes/TextNode';
@@ -348,7 +348,12 @@ export default function WorkflowBuilder() {
     // Subscribe to progress updates
     const unsubscribeProgress = executionEngine.onProgress((update: ProgressUpdate) => {
       console.log('Execution progress:', update);
-      // Future: Update UI with progress
+      
+      // Update execution results immediately when nodes complete
+      if (update.status === NodeStatus.COMPLETED || update.status === NodeStatus.FAILED) {
+        const currentResults = executionEngine.getCurrentExecutionResults();
+        setExecutionResults(new Map(currentResults));
+      }
     });
     
     return () => {
@@ -748,7 +753,7 @@ export default function WorkflowBuilder() {
                     <NodeConfigForm
                       node={selectedNode}
                       onConfigChange={(config) => updateNodeConfig(selectedNode.id, config)}
-                      executionResults={executionResults}
+                      executionResults={executionResults || undefined}
                       workflow={workflow}
                       nodeExecutors={nodeExecutors}
                     />
