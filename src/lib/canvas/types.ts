@@ -23,6 +23,7 @@ export interface InteractionState {
   dragOperation: DragOperation | null;
   connectionPreview: ConnectionPreview | null;
   selectionBox: Rectangle | null;
+  selectionPreview: string[] | null; // Preview of what nodes will be selected after selection-box operation
   hoveredPort: { nodeId: string; portId: string; portType: 'input' | 'output' } | null;
 }
 
@@ -111,7 +112,7 @@ export type Interaction =
   
   // Selection interactions
   | { type: 'selection-box-start', position: Point }
-  | { type: 'selection-box-update', startPosition: Point, currentPosition: Point }
+  | { type: 'selection-box-update', startPosition: Point, currentPosition: Point, additive: boolean }
   | { type: 'selection-box-end', area: Rectangle, additive: boolean }
   | { type: 'selection-clear' }
   
@@ -173,6 +174,7 @@ export const defaultInteractionState: InteractionState = {
   dragOperation: null,
   connectionPreview: null,
   selectionBox: null,
+  selectionPreview: null,
   hoveredPort: null,
 };
 

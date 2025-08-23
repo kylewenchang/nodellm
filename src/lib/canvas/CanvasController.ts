@@ -717,11 +717,41 @@ export class CanvasController {
       width: 0,
       height: 0,
     };
+    this.state.interaction.selectionPreview = null; // Clear any existing preview
     this.render();
   }
 
-  updateSelectionBox(startPosition: Point, currentPosition: Point): void {
+  updateSelectionBox(startPosition: Point, currentPosition: Point, additive: boolean = false): void {
     this.state.interaction.selectionBox = rectangleUtils.fromPoints(startPosition, currentPosition);
+    
+    // Calculate selection preview based on current selection and what's in the box
+    const nodesInArea = this.state.nodes.filter(node => 
+      this.isNodeInRectangle(node, this.state.interaction.selectionBox!)
+    );
+    const nodeIdsInArea = nodesInArea.map(n => n.id);
+    
+    if (additive) {
+      // In additive mode, preview = current selection with items in area toggled
+      const preview = [...this.state.interaction.selectedNodes];
+      
+      nodeIdsInArea.forEach(nodeId => {
+        const currentlySelected = preview.includes(nodeId);
+        if (currentlySelected) {
+          // Remove from preview (will be deselected)
+          const index = preview.indexOf(nodeId);
+          preview.splice(index, 1);
+        } else {
+          // Add to preview (will be selected)
+          preview.push(nodeId);
+        }
+      });
+      
+      this.state.interaction.selectionPreview = preview;
+    } else {
+      // In replace mode, preview = only nodes in area
+      this.state.interaction.selectionPreview = nodeIdsInArea;
+    }
+    
     this.render();
   }
 
@@ -729,6 +759,7 @@ export class CanvasController {
     if (this.state.interaction.selectionBox) {
       this.selectNodesInArea(this.state.interaction.selectionBox, additive);
       this.state.interaction.selectionBox = null;
+      this.state.interaction.selectionPreview = null;
     }
   }
 
@@ -915,7 +946,7 @@ export class CanvasController {
         break;
 
       case 'selection-box-update':
-        this.updateSelectionBox(interaction.startPosition, interaction.currentPosition);
+        this.updateSelectionBox(interaction.startPosition, interaction.currentPosition, interaction.additive);
         break;
 
       case 'selection-box-end':
@@ -937,9 +968,10 @@ export class CanvasController {
         this.cancelConnection();
         this.clearPortHover();
         this.clearSelection();
-        // Also clear selection box if active
+        // Also clear selection box and preview if active
         if (this.state.interaction.selectionBox) {
           this.state.interaction.selectionBox = null;
+          this.state.interaction.selectionPreview = null;
           this.render();
         }
         break;

@@ -552,19 +552,37 @@ export default function WorkflowBuilder() {
             const isSelected = canvasState.interaction.selectedNodes.includes(node.id);
             const isDragging = canvasState.interaction.dragOperation?.nodeIds.includes(node.id);
             
-            // Check if node intersects with selection box for live highlighting
-            const isInSelectionBox = canvasState.interaction.selectionBox && 
-              canvasController.isNodeInRectangle(node, canvasState.interaction.selectionBox);
+            // Determine visual state based on selection preview
+            let visualState = 'normal';
+            if (canvasState.interaction.selectionPreview) {
+              // We have an active selection preview - use that for visual state
+              const willBeSelected = canvasState.interaction.selectionPreview.includes(node.id);
+              
+              if (isSelected && willBeSelected) {
+                visualState = 'selected'; // Currently selected, will stay selected
+              } else if (isSelected && !willBeSelected) {
+                visualState = 'will-deselect'; // Currently selected, will be deselected
+              } else if (!isSelected && willBeSelected) {
+                visualState = 'will-select'; // Currently not selected, will be selected
+              } else {
+                visualState = 'normal'; // Currently not selected, will stay not selected
+              }
+            } else {
+              // No preview active, use current selection state
+              visualState = isSelected ? 'selected' : 'normal';
+            }
             
             return (
               <Card
                 key={node.id}
                 className={`absolute cursor-pointer min-w-48 transition-all select-none ${
-                  isSelected
-                    ? 'ring-2 ring-primary shadow-lg' 
-                    : isInSelectionBox
-                      ? 'ring-2 ring-blue-400 shadow-md' 
-                      : 'hover:shadow-md'
+                  visualState === 'selected'
+                    ? 'ring-2 ring-primary shadow-lg'
+                    : visualState === 'will-select'
+                      ? 'ring-2 ring-green-400 shadow-md'
+                      : visualState === 'will-deselect'
+                        ? 'ring-2 ring-red-400/60 shadow-md'
+                        : 'hover:shadow-md'
                 } ${
                   isDragging ? 'z-40' : 'z-10'
                 }`}

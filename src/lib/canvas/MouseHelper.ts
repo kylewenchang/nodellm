@@ -311,6 +311,7 @@ export class MouseHelper {
               type: 'selection-box-update',
               startPosition: this.mouseState.startPosition,
               currentPosition: canvasPos,
+              additive: this.mouseState.keys.ctrl || this.mouseState.keys.meta,
             });
           } else if (this.mouseState.button === 1) { // Middle drag - pan
             const moveDelta = pointUtils.subtract(canvasPos, previousPos);
