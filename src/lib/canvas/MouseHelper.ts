@@ -202,6 +202,16 @@ export class MouseHelper {
         });
         break;
 
+      case 'connection':
+        e.preventDefault();
+        this.onInteraction({
+          type: 'connection-click',
+          connectionId: hitResult.connectionId!,
+          position: canvasPos,
+          additive: this.mouseState.keys.ctrl || this.mouseState.keys.meta,
+        });
+        break;
+
       case 'canvas':
         if (e.button === 0) { // Left click
           this.onInteraction({
@@ -555,6 +565,27 @@ export class MouseHelper {
       }
     }
     
+    // Test connections (before nodes, so connections can be selected even if overlapping nodes)
+    const connectionHit = this.testConnections(position);
+    if (connectionHit) {
+      const duration = performance.now() - startTime;
+      Logger.timeEnd('performance', 'hit-test');
+      
+      if (duration > 5) { // Log slow hit tests
+        logPerformance('Slow hit test (connection)', {
+          duration: Math.round(duration * 100) / 100,
+          hitType: 'connection',
+          nodeCount: this.nodes.length
+        });
+      }
+      
+      return {
+        type: 'connection',
+        connectionId: connectionHit,
+        position,
+      };
+    }
+    
     // Test nodes
     for (const node of this.nodes) {
       if (this.testNodeBounds(node, position)) {
@@ -654,6 +685,27 @@ export class MouseHelper {
     return null;
   }
 
+  private testConnections(position: Point): string | null {
+    // Convert canvas position to screen coordinates for DOM hit testing
+    const screenPos = this.transform.canvasToScreen(position);
+    const canvasRect = this.canvasElement.getBoundingClientRect();
+    
+    const elements = document.elementsFromPoint(
+      screenPos.x + canvasRect.left,
+      screenPos.y + canvasRect.top
+    );
+    
+    // Look for connection elements in the hit test results
+    for (const element of elements) {
+      const connectionId = (element as HTMLElement).getAttribute('data-connection-id');
+      
+      if (connectionId) {
+        return connectionId;
+      }
+    }
+    
+    return null;
+  }
 
   // === UTILITY METHODS ===
 
