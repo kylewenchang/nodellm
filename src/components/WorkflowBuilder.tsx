@@ -598,7 +598,7 @@ export default function WorkflowBuilder() {
                     : `transform 0.2s ease, box-shadow ${SELECTION_TRANSITION_DURATION} ease`,
                   pointerEvents: 'auto',
                   boxShadow: visualState === 'selected'
-                    ? `0 0 0 2px rgb(59 130 246), 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)`
+                    ? `0 0 0 2px rgb(255 255 255), 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)`
                     : visualState === 'will-select'
                       ? `0 0 0 2px rgb(34 197 94), 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)`
                       : visualState === 'will-deselect'
@@ -783,19 +783,19 @@ export default function WorkflowBuilder() {
                     transform: 'translateY(-50%)',
                     transition: `background-color ${SELECTION_TRANSITION_DURATION} ease, box-shadow ${SELECTION_TRANSITION_DURATION} ease`,
                     backgroundColor: connectionVisualState === 'selected'
-                      ? 'rgba(59, 130, 246, 0.9)' // Blue when selected
+                      ? 'rgba(255, 255, 255, 0.9)' // White when selected
                       : connectionVisualState === 'will-select'
                         ? 'rgba(34, 197, 94, 0.8)' // Green when will be selected
                         : connectionVisualState === 'will-deselect'
                           ? 'rgba(239, 68, 68, 0.6)' // Red when will be deselected
-                          : 'rgba(255, 255, 255, 0.8)', // White normally
+                          : 'rgba(156, 163, 175, 0.8)', // Grey normally
                     boxShadow: connectionVisualState === 'selected'
-                      ? '0 0 6px rgba(59, 130, 246, 0.6), 0 0 2px rgba(59, 130, 246, 0.8)'
+                      ? '0 0 6px rgba(255, 255, 255, 0.8), 0 0 2px rgba(255, 255, 255, 1)'
                       : connectionVisualState === 'will-select'
                         ? '0 0 4px rgba(34, 197, 94, 0.4)'
                         : connectionVisualState === 'will-deselect'
                           ? '0 0 4px rgba(239, 68, 68, 0.4)'
-                          : '0 0 2px rgba(255, 255, 255, 0.3)',
+                          : '0 0 2px rgba(156, 163, 175, 0.3)',
                   }}
                 />
               </div>
