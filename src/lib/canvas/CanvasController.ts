@@ -32,7 +32,7 @@ export class CanvasController {
   private selectionCallback: ((nodeId: string | null) => void) | null = null;
   private executionEngine: ExecutionEngine;
   private unsubscribeFromEngine?: () => void;
-  private clipboard: BaseNode[] = [];
+  private clipboard: { nodes: BaseNode[]; connections: Connection[] } = { nodes: [], connections: [] };
 
   constructor(executionEngine: ExecutionEngine, initialWorkflow?: Workflow) {
     this.executionEngine = executionEngine;
@@ -1051,46 +1051,90 @@ export class CanvasController {
   
   private copySelectedNodes(): void {
     const selectedNodes = this.state.interaction.selectedNodes;
-    if (selectedNodes.length === 0) {
-      logState('Copy attempted with no selected nodes');
+    const selectedConnections = this.state.interaction.selectedConnections;
+    
+    if (selectedNodes.length === 0 && selectedConnections.length === 0) {
+      logState('Copy attempted with no selected items');
       return;
     }
     
     // Copy the selected nodes to clipboard with deep copy
-    this.clipboard = selectedNodes
+    const nodesToCopy = selectedNodes
       .map(nodeId => this.state.nodes.find(n => n.id === nodeId))
       .filter((node): node is BaseNode => node !== undefined)
       .map(node => JSON.parse(JSON.stringify(node))); // Deep copy to avoid reference issues
     
-    logState('Nodes copied to clipboard', {
-      summary: `${this.clipboard.length} node(s)`,
-      nodeCount: this.clipboard.length,
+    // Find connections to copy:
+    // 1. Explicitly selected connections
+    // 2. Connections between selected nodes (even if connection itself wasn't selected)
+    const connectionsToCopy = new Set<Connection>();
+    
+    // Add explicitly selected connections
+    selectedConnections.forEach(connectionId => {
+      const connection = this.state.connections.find(c => c.id === connectionId);
+      if (connection) {
+        connectionsToCopy.add(connection);
+      }
+    });
+    
+    // Add connections between selected nodes
+    this.state.connections.forEach(connection => {
+      const isSourceSelected = selectedNodes.includes(connection.source);
+      const isTargetSelected = selectedNodes.includes(connection.target);
+      
+      // Only include connection if both endpoints are selected nodes
+      if (isSourceSelected && isTargetSelected) {
+        connectionsToCopy.add(connection);
+      }
+    });
+    
+    // Convert to array and deep copy
+    const connectionsArray = Array.from(connectionsToCopy)
+      .map(connection => JSON.parse(JSON.stringify(connection))); // Deep copy to avoid reference issues
+    
+    this.clipboard = {
+      nodes: nodesToCopy,
+      connections: connectionsArray
+    };
+    
+    logState('Items copied to clipboard', {
+      summary: `${nodesToCopy.length} node(s), ${connectionsArray.length} connection(s)`,
+      nodeCount: nodesToCopy.length,
+      connectionCount: connectionsArray.length,
       action: "copied"
     });
   }
   
   private pasteNodes(position: Point): void {
-    if (this.clipboard.length === 0) {
+    if (this.clipboard.nodes.length === 0 && this.clipboard.connections.length === 0) {
       logState('Paste attempted with empty clipboard');
       return;
     }
     
-    // Calculate offset from the first clipboard node to the paste position
-    const firstNode = this.clipboard[0];
-    const offset = {
-      x: position.x - firstNode.position.x,
-      y: position.y - firstNode.position.y
-    };
+    // Calculate offset from the first clipboard node to the paste position (if nodes exist)
+    let offset = { x: 0, y: 0 };
+    if (this.clipboard.nodes.length > 0) {
+      const firstNode = this.clipboard.nodes[0];
+      offset = {
+        x: position.x - firstNode.position.x,
+        y: position.y - firstNode.position.y
+      };
+    }
     
-    // Clear current selection and prepare to select pasted nodes
+    // Clear current selection and prepare to select pasted items
     this.clearSelection();
     const pastedNodeIds: string[] = [];
+    const pastedConnectionIds: string[] = [];
+    
+    // Create mapping from old node IDs to new node IDs
+    const nodeIdMapping = new Map<string, string>();
     
     // Paste each node with offset position and new ID
-    this.clipboard.forEach(originalNode => {
+    this.clipboard.nodes.forEach(originalNode => {
+      const newNodeId = this.generateId();
       const newNode: BaseNode = {
         ...originalNode,
-        id: this.generateId(),
+        id: newNodeId,
         position: {
           x: originalNode.position.x + offset.x,
           y: originalNode.position.y + offset.y
@@ -1099,11 +1143,34 @@ export class CanvasController {
       
       const success = this.executionEngine.addNode(newNode);
       if (success) {
-        pastedNodeIds.push(newNode.id);
+        pastedNodeIds.push(newNodeId);
+        nodeIdMapping.set(originalNode.id, newNodeId);
       }
     });
     
-    // Select the newly pasted nodes - always select first node individually to trigger properties panel
+    // Paste connections, updating node IDs to reference the newly pasted nodes
+    this.clipboard.connections.forEach(originalConnection => {
+      const newSourceId = nodeIdMapping.get(originalConnection.source);
+      const newTargetId = nodeIdMapping.get(originalConnection.target);
+      
+      // Only create connection if both source and target nodes were successfully pasted
+      if (newSourceId && newTargetId) {
+        const newConnection: Connection = {
+          id: this.generateId(),
+          source: newSourceId,
+          sourcePort: originalConnection.sourcePort,
+          target: newTargetId,
+          targetPort: originalConnection.targetPort,
+        };
+        
+        const success = this.executionEngine.addConnection(newConnection);
+        if (success) {
+          pastedConnectionIds.push(newConnection.id);
+        }
+      }
+    });
+    
+    // Select the newly pasted items
     if (pastedNodeIds.length > 0) {
       // Always select the first node individually to ensure properties panel updates
       this.selectNode(pastedNodeIds[0]);
@@ -1115,17 +1182,38 @@ export class CanvasController {
         }
       }
       
-      // Update clipboard positions for cascade effect on NEXT paste (offset by 20px)
-      this.clipboard.forEach(node => {
-        node.position.x += 20;
-        node.position.y += 20;
+      // Also select the pasted connections additively
+      pastedConnectionIds.forEach(connectionId => {
+        this.selectConnection(connectionId, true); // additive selection
       });
+    } else if (pastedConnectionIds.length > 0) {
+      // If only connections were pasted (no nodes), select the first connection
+      this.selectConnection(pastedConnectionIds[0]);
       
-      logState('Nodes pasted from clipboard', {
-        summary: `${pastedNodeIds.length} node(s)`,
-        nodeCount: pastedNodeIds.length,
-        position: position,
-        action: "pasted"
+      // Add the rest additively
+      for (let i = 1; i < pastedConnectionIds.length; i++) {
+        this.selectConnection(pastedConnectionIds[i], true);
+      }
+    }
+    
+    // Update clipboard positions for cascade effect on NEXT paste (offset by 20px)
+    this.clipboard.nodes.forEach(node => {
+      node.position.x += 20;
+      node.position.y += 20;
+    });
+    
+    logState('Items pasted from clipboard', {
+      summary: `${pastedNodeIds.length} node(s), ${pastedConnectionIds.length} connection(s)`,
+      nodeCount: pastedNodeIds.length,
+      connectionCount: pastedConnectionIds.length,
+      position: position,
+      action: "pasted"
+    });
+    
+    // Ensure connections render correctly after DOM updates (similar to endDrag fix)
+    if (pastedConnectionIds.length > 0) {
+      requestAnimationFrame(() => {
+        this.render();
       });
     }
   }

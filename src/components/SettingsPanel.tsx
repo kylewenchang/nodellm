@@ -58,7 +58,7 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
   };
 
   const resetToDefaults = () => {
-    getSettingsManager().reset();
+    getSettingsManager()?.reset();
   };
 
   const runTest = async (testType: 'simple' | 'combine' | 'textnode' | 'ollama' | 'dynamic-ports') => {
