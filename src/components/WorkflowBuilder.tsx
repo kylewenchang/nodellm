@@ -83,6 +83,9 @@ const NODE_DEFINITIONS: NodeDefinition[] = [
 ];
 
 export default function WorkflowBuilder() {
+  // Transition duration for all selection state changes
+  const SELECTION_TRANSITION_DURATION = '0.2s';
+  
   // Create ExecutionEngine and CanvasController with proper dependencies
   const [executionEngine] = useState(() => new ExecutionEngine());
   const [canvasController] = useState(() => new CanvasController(executionEngine));
@@ -583,23 +586,24 @@ export default function WorkflowBuilder() {
             return (
               <Card
                 key={node.id}
-                className={`absolute cursor-pointer min-w-48 transition-all select-none ${
-                  visualState === 'selected'
-                    ? 'ring-2 ring-primary shadow-lg'
-                    : visualState === 'will-select'
-                      ? 'ring-2 ring-green-400 shadow-md'
-                      : visualState === 'will-deselect'
-                        ? 'ring-2 ring-red-400/60 shadow-md'
-                        : 'hover:shadow-md'
-                } ${
+                className={`absolute cursor-pointer min-w-48 select-none hover:shadow-md ${
                   isDragging ? 'z-40' : 'z-10'
                 }`}
                 style={{
                   left: node.position.x,
                   top: node.position.y,
                   transform: 'translate(-50%, -50%)',
-                  transition: isDragging ? 'none' : 'transform 0.2s ease',
-                  pointerEvents: 'auto', // Ensure mouse events can reach this element
+                  transition: isDragging 
+                    ? 'none' 
+                    : `transform 0.2s ease, box-shadow ${SELECTION_TRANSITION_DURATION} ease`,
+                  pointerEvents: 'auto',
+                  boxShadow: visualState === 'selected'
+                    ? `0 0 0 2px hsl(var(--primary)), 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)`
+                    : visualState === 'will-select'
+                      ? `0 0 0 2px rgb(34 197 94), 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)`
+                      : visualState === 'will-deselect'
+                        ? `0 0 0 2px rgb(239 68 68 / 0.6), 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)`
+                        : undefined,
                 }}
                 data-node-id={node.id} // Add data attribute for hit testing
               >
@@ -772,15 +776,12 @@ export default function WorkflowBuilder() {
               >
                 {/* Actual visible line */}
                 <div
-                  className={`absolute w-full transition-all ${
-                    isSelected 
-                      ? 'shadow-md' 
-                      : 'hover:shadow-sm'
-                  }`}
+                  className="absolute w-full hover:shadow-sm"
                   style={{
                     height: lineWidth,
                     top: '50%',
                     transform: 'translateY(-50%)',
+                    transition: `background-color ${SELECTION_TRANSITION_DURATION} ease, box-shadow ${SELECTION_TRANSITION_DURATION} ease`,
                     backgroundColor: connectionVisualState === 'selected'
                       ? 'rgba(59, 130, 246, 0.9)' // Blue when selected
                       : connectionVisualState === 'will-select'
