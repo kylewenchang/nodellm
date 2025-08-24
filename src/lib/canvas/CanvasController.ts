@@ -1064,26 +1064,13 @@ export class CanvasController {
       .filter((node): node is BaseNode => node !== undefined)
       .map(node => JSON.parse(JSON.stringify(node))); // Deep copy to avoid reference issues
     
-    // Find connections to copy:
-    // 1. Explicitly selected connections
-    // 2. Connections between selected nodes (even if connection itself wasn't selected)
+    // Find connections to copy - only explicitly selected connections
     const connectionsToCopy = new Set<Connection>();
     
     // Add explicitly selected connections
     selectedConnections.forEach(connectionId => {
       const connection = this.state.connections.find(c => c.id === connectionId);
       if (connection) {
-        connectionsToCopy.add(connection);
-      }
-    });
-    
-    // Add connections between selected nodes
-    this.state.connections.forEach(connection => {
-      const isSourceSelected = selectedNodes.includes(connection.source);
-      const isTargetSelected = selectedNodes.includes(connection.target);
-      
-      // Only include connection if both endpoints are selected nodes
-      if (isSourceSelected && isTargetSelected) {
         connectionsToCopy.add(connection);
       }
     });
