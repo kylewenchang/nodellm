@@ -790,7 +790,7 @@ export default function WorkflowBuilder() {
                           ? 'rgba(239, 68, 68, 0.6)' // Red when will be deselected
                           : 'rgba(156, 163, 175, 0.8)', // Grey normally
                     boxShadow: connectionVisualState === 'selected'
-                      ? '0 0 6px rgba(255, 255, 255, 0.8), 0 0 2px rgba(255, 255, 255, 1)'
+                      ? '0 0 4px rgba(255, 255, 255, 0.4), 0 0 2px rgba(255, 255, 255, 0.6)'
                       : connectionVisualState === 'will-select'
                         ? '0 0 4px rgba(34, 197, 94, 0.4)'
                         : connectionVisualState === 'will-deselect'
