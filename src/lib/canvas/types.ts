@@ -25,6 +25,7 @@ export interface InteractionState {
   selectionBox: Rectangle | null;
   selectionPreview: string[] | null; // Preview of what nodes will be selected after selection-box operation
   connectionSelectionPreview: string[] | null; // Preview of what connections will be selected after selection-box operation
+  selectionBoxAdditive: boolean; // Whether current selection box is in additive mode
   hoveredPort: { nodeId: string; portId: string; portType: 'input' | 'output' } | null;
 }
 
@@ -177,6 +178,7 @@ export const defaultInteractionState: InteractionState = {
   selectionBox: null,
   selectionPreview: null,
   connectionSelectionPreview: null,
+  selectionBoxAdditive: false,
   hoveredPort: null,
 };
 

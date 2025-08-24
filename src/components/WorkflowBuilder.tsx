@@ -562,21 +562,23 @@ export default function WorkflowBuilder() {
             if (canvasState.interaction.selectionPreview) {
               // We have an active selection preview - use that for visual state
               const willBeSelected = canvasState.interaction.selectionPreview.includes(node.id);
+              const isAdditive = canvasState.interaction.selectionBoxAdditive;
               
               if (willBeSelected) {
-                visualState = isSelected ? 'selected' : 'will-select'; // Will be selected (blue if already selected, green if new)
-              } else {
-                // Will not be selected - but only show "will-deselect" in additive mode
-                // In non-additive mode, unselected items should just appear normal
-                if (isSelected) {
-                  // Determine if we're in additive mode by checking if selection preview differs from in-box selection
-                  // In additive mode, preview considers toggles. In non-additive mode, preview equals in-box selection
-                  const inSelectionBox = canvasState.interaction.selectionBox && 
-                    canvasController.isNodeInRectangle(node, canvasState.interaction.selectionBox);
-                  const isAdditive = inSelectionBox && !willBeSelected; // If in box but won't be selected, we're toggling (additive)
-                  
-                  visualState = isAdditive ? 'will-deselect' : 'normal';
+                if (isAdditive) {
+                  // In additive mode: green for new selections, white for already selected
+                  visualState = isSelected ? 'selected' : 'will-select';
                 } else {
+                  // In non-additive mode: white for all items that will be selected
+                  visualState = 'selected';
+                }
+              } else {
+                // Will not be selected
+                if (isSelected && isAdditive) {
+                  // In additive mode, show red for items that will be deselected
+                  visualState = 'will-deselect';
+                } else {
+                  // In non-additive mode or not currently selected, show normal
                   visualState = 'normal';
                 }
               }
@@ -698,19 +700,23 @@ export default function WorkflowBuilder() {
             if (canvasState.interaction.connectionSelectionPreview) {
               // We have an active selection preview - use that for visual state
               const willBeSelected = canvasState.interaction.connectionSelectionPreview.includes(connection.id);
+              const isAdditive = canvasState.interaction.selectionBoxAdditive;
               
               if (willBeSelected) {
-                connectionVisualState = isSelected ? 'selected' : 'will-select'; // Will be selected (blue if already selected, green if new)
-              } else {
-                // Will not be selected - but only show "will-deselect" in additive mode
-                if (isSelected) {
-                  // Determine if we're in additive mode by checking if connection intersects box but won't be selected
-                  const inSelectionBox = canvasState.interaction.selectionBox && 
-                    canvasController.isConnectionInRectangle(connection, canvasState.interaction.selectionBox);
-                  const isAdditive = inSelectionBox && !willBeSelected; // If in box but won't be selected, we're toggling (additive)
-                  
-                  connectionVisualState = isAdditive ? 'will-deselect' : 'normal';
+                if (isAdditive) {
+                  // In additive mode: green for new selections, white for already selected
+                  connectionVisualState = isSelected ? 'selected' : 'will-select';
                 } else {
+                  // In non-additive mode: white for all items that will be selected
+                  connectionVisualState = 'selected';
+                }
+              } else {
+                // Will not be selected
+                if (isSelected && isAdditive) {
+                  // In additive mode, show red for items that will be deselected
+                  connectionVisualState = 'will-deselect';
+                } else {
+                  // In non-additive mode or not currently selected, show normal
                   connectionVisualState = 'normal';
                 }
               }

@@ -724,6 +724,7 @@ export class CanvasController {
 
   updateSelectionBox(startPosition: Point, currentPosition: Point, additive: boolean = false): void {
     this.state.interaction.selectionBox = rectangleUtils.fromPoints(startPosition, currentPosition);
+    this.state.interaction.selectionBoxAdditive = additive;
     
     // Calculate selection preview based on current selection and what's in the box
     const nodesInArea = this.state.nodes.filter(node => 
@@ -784,6 +785,7 @@ export class CanvasController {
       this.state.interaction.selectionBox = null;
       this.state.interaction.selectionPreview = null;
       this.state.interaction.connectionSelectionPreview = null;
+      this.state.interaction.selectionBoxAdditive = false;
     }
   }
 
@@ -997,6 +999,7 @@ export class CanvasController {
           this.state.interaction.selectionBox = null;
           this.state.interaction.selectionPreview = null;
           this.state.interaction.connectionSelectionPreview = null;
+          this.state.interaction.selectionBoxAdditive = false;
           this.render();
         }
         break;
