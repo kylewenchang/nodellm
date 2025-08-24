@@ -85,6 +85,8 @@ const NODE_DEFINITIONS: NodeDefinition[] = [
 export default function WorkflowBuilder() {
   // Transition duration for all selection state changes
   const SELECTION_TRANSITION_DURATION = '0.2s';
+  // Glow intensity for all selection states
+  const SELECTION_GLOW_OPACITY = 0.4;
   
   // Create ExecutionEngine and CanvasController with proper dependencies
   const [executionEngine] = useState(() => new ExecutionEngine());
@@ -790,12 +792,12 @@ export default function WorkflowBuilder() {
                           ? 'rgba(239, 68, 68, 0.6)' // Red when will be deselected
                           : 'rgba(156, 163, 175, 0.8)', // Grey normally
                     boxShadow: connectionVisualState === 'selected'
-                      ? '0 0 4px rgba(255, 255, 255, 0.4), 0 0 2px rgba(255, 255, 255, 0.6)'
+                      ? `0 0 4px rgba(255, 255, 255, ${SELECTION_GLOW_OPACITY})`
                       : connectionVisualState === 'will-select'
-                        ? '0 0 4px rgba(34, 197, 94, 0.4)'
+                        ? `0 0 4px rgba(34, 197, 94, ${SELECTION_GLOW_OPACITY})`
                         : connectionVisualState === 'will-deselect'
-                          ? '0 0 4px rgba(239, 68, 68, 0.4)'
-                          : '0 0 2px rgba(156, 163, 175, 0.3)',
+                          ? `0 0 4px rgba(239, 68, 68, ${SELECTION_GLOW_OPACITY})`
+                          : undefined,
                   }}
                 />
               </div>
