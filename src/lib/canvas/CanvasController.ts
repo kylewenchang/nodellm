@@ -1064,14 +1064,32 @@ export class CanvasController {
       .filter((node): node is BaseNode => node !== undefined)
       .map(node => JSON.parse(JSON.stringify(node))); // Deep copy to avoid reference issues
     
-    // Find connections to copy - only explicitly selected connections
+    // Find connections to copy
     const connectionsToCopy = new Set<Connection>();
+    const copiedNodeIds = new Set(selectedNodes);
     
     // Add explicitly selected connections
     selectedConnections.forEach(connectionId => {
       const connection = this.state.connections.find(c => c.id === connectionId);
       if (connection) {
         connectionsToCopy.add(connection);
+      }
+    });
+    
+    // Special case: if a connection and its target node are selected, but NOT the source node,
+    // we want to enable fan-out behavior (copy the connection for recreation)
+    selectedConnections.forEach(connectionId => {
+      const connection = this.state.connections.find(c => c.id === connectionId);
+      if (connection) {
+        // Check if this is an input connection case: target node selected, source node NOT selected
+        const targetSelected = copiedNodeIds.has(connection.target);
+        const sourceSelected = copiedNodeIds.has(connection.source);
+        
+        if (targetSelected && !sourceSelected) {
+          // This connection should be recreated to enable fan-out from the original source
+          // to both the original target and the pasted target
+          // The connection is already in connectionsToCopy from explicit selection above
+        }
       }
     });
     
@@ -1135,12 +1153,12 @@ export class CanvasController {
       }
     });
     
-    // Paste connections, updating node IDs to reference the newly pasted nodes
+    // Paste connections, handling both normal connections and fan-out scenarios
     this.clipboard.connections.forEach(originalConnection => {
       const newSourceId = nodeIdMapping.get(originalConnection.source);
       const newTargetId = nodeIdMapping.get(originalConnection.target);
       
-      // Only create connection if both source and target nodes were successfully pasted
+      // Case 1: Both source and target nodes were pasted (normal internal connection)
       if (newSourceId && newTargetId) {
         const newConnection: Connection = {
           id: this.generateId(),
@@ -1155,6 +1173,27 @@ export class CanvasController {
           pastedConnectionIds.push(newConnection.id);
         }
       }
+      // Case 2: Only target node was pasted, source node exists in workflow (fan-out scenario)
+      else if (!newSourceId && newTargetId) {
+        // Check if the original source node still exists in the current workflow
+        const originalSourceExists = this.state.nodes.find(n => n.id === originalConnection.source);
+        if (originalSourceExists) {
+          const fanOutConnection: Connection = {
+            id: this.generateId(),
+            source: originalConnection.source, // Keep original source
+            sourcePort: originalConnection.sourcePort,
+            target: newTargetId, // Use new pasted target
+            targetPort: originalConnection.targetPort,
+          };
+          
+          const success = this.executionEngine.addConnection(fanOutConnection);
+          if (success) {
+            pastedConnectionIds.push(fanOutConnection.id);
+          }
+        }
+      }
+      // Case 3: Only source node was pasted, target node exists (potential fan-out to existing target)
+      // We don't handle this case as per user requirements - this would create fan-in which is not allowed
     });
     
     // Select the newly pasted items
