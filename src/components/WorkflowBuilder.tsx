@@ -598,7 +598,7 @@ export default function WorkflowBuilder() {
                     : `transform 0.2s ease, box-shadow ${SELECTION_TRANSITION_DURATION} ease`,
                   pointerEvents: 'auto',
                   boxShadow: visualState === 'selected'
-                    ? `0 0 0 2px hsl(var(--primary)), 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)`
+                    ? `0 0 0 2px rgb(59 130 246), 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)`
                     : visualState === 'will-select'
                       ? `0 0 0 2px rgb(34 197 94), 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)`
                       : visualState === 'will-deselect'
