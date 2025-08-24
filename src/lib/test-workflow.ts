@@ -1,62 +1,51 @@
 import { ExecutionEngine } from './ExecutionEngine';
-import { TextInputNodeExecutor } from './nodes/TextInputNode';
-import { TextOutputNodeExecutor } from './nodes/TextOutputNode';
 import { TextNodeExecutor } from './nodes/TextNode';
 import { CombineNodeExecutor } from './nodes/CombineNode';
 import { OllamaNodeExecutor } from './nodes/OllamaNode';
-import { Workflow, BaseNode } from './types';
+import { Workflow, BaseNode, NodeExecutor } from './types';
+
+// Helper function to create nodes from executor definitions
+function createNodeFromExecutor(nodeType: string, executor: NodeExecutor, id: string, label?: string, position?: { x: number, y: number }, configOverride?: any): BaseNode {
+  const definition = executor.getNodeDefinition();
+  return {
+    id,
+    type: nodeType,
+    position: position || { x: 0, y: 0 },
+    data: {
+      ...definition.data,
+      label: label || definition.data.label,
+      config: configOverride || definition.data.config
+    }
+  };
+}
 
 export async function testSimpleWorkflow() {
   console.log('=== Testing Simple Text Workflow ===');
 
   // Create execution engine and register node types
   const engine = new ExecutionEngine();
-  engine.registerNodeType('text-input', new TextInputNodeExecutor());
-  engine.registerNodeType('text-output', new TextOutputNodeExecutor());
+  const textExecutor = new TextNodeExecutor();
+  engine.registerNodeType('text', textExecutor);
   engine.registerNodeType('combine', new CombineNodeExecutor());
 
-  // Create nodes
-  const inputNode: BaseNode = {
-    id: 'input-1',
-    type: 'text-input',
-    position: { x: 0, y: 0 },
-    data: {
-      label: 'Text Input',
-      inputPorts: [],
-      outputPorts: [
-        {
-          id: 'output',
-          type: 'text',
-          maxConnections: -1,
-          required: false,
-          description: 'Text output'
-        }
-      ],
-      config: {
-        text: 'Hello from the node system!'
-      }
-    }
-  };
+  // Create nodes using proper definitions
+  const inputNode = createNodeFromExecutor(
+    'text', 
+    textExecutor, 
+    'input-1', 
+    'Text Input',
+    { x: 0, y: 0 },
+    { text: 'Hello from the node system!' }
+  );
 
-  const outputNode: BaseNode = {
-    id: 'output-1',
-    type: 'text-output',
-    position: { x: 200, y: 0 },
-    data: {
-      label: 'Text Output',
-      inputPorts: [
-        {
-          id: 'input',
-          type: 'text',
-          maxConnections: 1,
-          required: true,
-          description: 'Text to display'
-        }
-      ],
-      outputPorts: [],
-      config: {}
-    }
-  };
+  const outputNode = createNodeFromExecutor(
+    'text',
+    textExecutor,
+    'output-1',
+    'Text Output', 
+    { x: 200, y: 0 },
+    { text: '' }
+  );
 
   // Create workflow
   const workflow: Workflow = {
@@ -96,113 +85,51 @@ export async function testCombineWorkflow() {
 
   // Create execution engine and register node types
   const engine = new ExecutionEngine();
-  engine.registerNodeType('text-input', new TextInputNodeExecutor());
-  engine.registerNodeType('text-output', new TextOutputNodeExecutor());
-  engine.registerNodeType('combine', new CombineNodeExecutor());
+  const textExecutor = new TextNodeExecutor();
+  const combineExecutor = new CombineNodeExecutor();
+  engine.registerNodeType('text', textExecutor);
+  engine.registerNodeType('combine', combineExecutor);
 
   // Create nodes: Input1 + Input2 → Combine → Output
-  const input1: BaseNode = {
-    id: 'input-1',
-    type: 'text-input',
-    position: { x: 0, y: 0 },
-    data: {
-      label: 'Text Input 1',
-      inputPorts: [],
-      outputPorts: [
-        {
-          id: 'output',
-          type: 'text',
-          maxConnections: -1,
-          required: false,
-          description: 'Text output'
-        }
-      ],
-      config: {
-        text: 'Hello'
-      }
-    }
-  };
+  const input1 = createNodeFromExecutor(
+    'text',
+    textExecutor,
+    'input-1',
+    'Text Input 1',
+    { x: 0, y: 0 },
+    { text: 'Hello' }
+  );
 
-  const input2: BaseNode = {
-    id: 'input-2',
-    type: 'text-input',
-    position: { x: 0, y: 100 },
-    data: {
-      label: 'Text Input 2',
-      inputPorts: [],
-      outputPorts: [
-        {
-          id: 'output',
-          type: 'text',
-          maxConnections: -1,
-          required: false,
-          description: 'Text output'
-        }
-      ],
-      config: {
-        text: 'World!'
-      }
-    }
-  };
+  const input2 = createNodeFromExecutor(
+    'text',
+    textExecutor,
+    'input-2',
+    'Text Input 2',
+    { x: 0, y: 100 },
+    { text: 'World!' }
+  );
 
-  const combineNode: BaseNode = {
-    id: 'combine-1',
-    type: 'combine',
-    position: { x: 200, y: 50 },
-    data: {
-      label: 'Combine Text',
-      inputPorts: [
-        {
-          id: 'text1',
-          type: 'text',
-          maxConnections: 1,
-          required: true,
-          description: 'Text input 1'
-        },
-        {
-          id: 'text2',
-          type: 'text',
-          maxConnections: 1,
-          required: true,
-          description: 'Text input 2'
-        }
-      ],
-      outputPorts: [
-        {
-          id: 'output',
-          type: 'text',
-          maxConnections: -1,
-          required: false,
-          description: 'Combined text output'
-        }
-      ],
-      config: {
-        mode: 'join',
-        separator: ' ',
-        inputCount: 2
-      }
+  const combineNode = createNodeFromExecutor(
+    'combine',
+    combineExecutor,
+    'combine-1',
+    'Combine Text',
+    { x: 200, y: 50 },
+    {
+      mode: 'join',
+      separator: ' ',
+      inputCount: 2
     }
-  };
+  );
 
-  const outputNode: BaseNode = {
-    id: 'output-1',
-    type: 'text-output',
-    position: { x: 400, y: 50 },
-    data: {
-      label: 'Text Output',
-      inputPorts: [
-        {
-          id: 'input',
-          type: 'text',
-          maxConnections: 1,
-          required: true,
-          description: 'Text to display'
-        }
-      ],
-      outputPorts: [],
-      config: {}
-    }
-  };
+  const outputNode = createNodeFromExecutor(
+    'text',
+    textExecutor,
+    'output-1',
+    'Text Output',
+    { x: 400, y: 50 },
+    { text: '' }
+  );
 
   // Create workflow with fan-out pattern
   const workflow: Workflow = {
@@ -256,100 +183,44 @@ export async function testOllamaWorkflow() {
 
   // Create execution engine and register node types
   const engine = new ExecutionEngine();
-  engine.registerNodeType('text-input', new TextInputNodeExecutor());
-  engine.registerNodeType('text-output', new TextOutputNodeExecutor());
-  engine.registerNodeType('ollama', new OllamaNodeExecutor());
+  const textExecutor = new TextNodeExecutor();
+  const ollamaExecutor = new OllamaNodeExecutor();
+  engine.registerNodeType('text', textExecutor);
+  engine.registerNodeType('ollama', ollamaExecutor);
 
   // Create nodes: Text Input → Ollama AI → Text Output
-  const inputNode: BaseNode = {
-    id: 'input-1',
-    type: 'text-input',
-    position: { x: 0, y: 0 },
-    data: {
-      label: 'Prompt Input',
-      inputPorts: [],
-      outputPorts: [
-        {
-          id: 'output',
-          type: 'text',
-          maxConnections: -1,
-          required: false,
-          description: 'Prompt text'
-        }
-      ],
-      config: {
-        text: 'Write a short poem about coding.'
-      }
-    }
-  };
+  const inputNode = createNodeFromExecutor(
+    'text',
+    textExecutor,
+    'input-1',
+    'Prompt Input',
+    { x: 0, y: 0 },
+    { text: 'Write a short poem about coding.' }
+  );
 
-  const ollamaNode: BaseNode = {
-    id: 'ollama-1',
-    type: 'ollama',
-    position: { x: 200, y: 0 },
-    data: {
-      label: 'Ollama AI Model',
-      inputPorts: [
-        {
-          id: 'prompt',
-          type: 'text',
-          maxConnections: 1,
-          required: true,
-          description: 'Text prompt for the AI model'
-        },
-        {
-          id: 'system',
-          type: 'text',
-          maxConnections: 1,
-          required: false,
-          description: 'System prompt (optional)'
-        }
-      ],
-      outputPorts: [
-        {
-          id: 'response',
-          type: 'text',
-          maxConnections: -1,
-          required: false,
-          description: 'AI model response'
-        },
-        {
-          id: 'metadata',
-          type: 'json',
-          maxConnections: -1,
-          required: false,
-          description: 'Response metadata (timing, token counts, etc.)'
-        }
-      ],
-      config: {
-        model: 'llama3.2:latest',
-        temperature: 0.7,
-        max_tokens: 500,
-        system_prompt: 'You are a helpful assistant.',
-        stream: false
-      }
+  const ollamaNode = createNodeFromExecutor(
+    'ollama',
+    ollamaExecutor,
+    'ollama-1',
+    'Ollama AI Model',
+    { x: 200, y: 0 },
+    {
+      model: 'llama3.2:latest',
+      temperature: 0.7,
+      max_tokens: 500,
+      system_prompt: 'You are a helpful assistant.',
+      stream: false
     }
-  };
+  );
 
-  const outputNode: BaseNode = {
-    id: 'output-1',
-    type: 'text-output',
-    position: { x: 400, y: 0 },
-    data: {
-      label: 'AI Response Output',
-      inputPorts: [
-        {
-          id: 'input',
-          type: 'text',
-          maxConnections: 1,
-          required: true,
-          description: 'Text to display'
-        }
-      ],
-      outputPorts: [],
-      config: {}
-    }
-  };
+  const outputNode = createNodeFromExecutor(
+    'text',
+    textExecutor,
+    'output-1',
+    'AI Response Output',
+    { x: 400, y: 0 },
+    { text: '' }
+  );
 
   // Create workflow
   const workflow: Workflow = {
@@ -398,40 +269,19 @@ export async function testTextNodeWorkflow() {
 
   // Create execution engine and register node types
   const engine = new ExecutionEngine();
-  engine.registerNodeType('text-input', new TextInputNodeExecutor());
-  engine.registerNodeType('text', new TextNodeExecutor());
+  const textExecutor = new TextNodeExecutor();
+  engine.registerNodeType('text', textExecutor);
 
   // Test 1: TextNode as source (no input connected)
   console.log('\n--- Test 1: TextNode as Source ---');
-  const sourceTextNode: BaseNode = {
-    id: 'source-text',
-    type: 'text',
-    position: { x: 0, y: 0 },
-    data: {
-      label: 'Source Text Node',
-      inputPorts: [
-        {
-          id: 'input',
-          type: 'text',
-          maxConnections: 1,
-          required: false,
-          description: 'Text input (optional)'
-        }
-      ],
-      outputPorts: [
-        {
-          id: 'output',
-          type: 'text',
-          maxConnections: -1,
-          required: false,
-          description: 'Text output'
-        }
-      ],
-      config: {
-        text: 'Hello from source TextNode!'
-      }
-    }
-  };
+  const sourceTextNode = createNodeFromExecutor(
+    'text',
+    textExecutor,
+    'source-text',
+    'Source Text Node',
+    { x: 0, y: 0 },
+    { text: 'Hello from source TextNode!' }
+  );
 
   const workflow1: Workflow = {
     nodes: [sourceTextNode],
@@ -447,57 +297,23 @@ export async function testTextNodeWorkflow() {
 
   // Test 2: TextNode as passthrough (input connected)
   console.log('\n--- Test 2: TextNode as Passthrough ---');
-  const inputNode: BaseNode = {
-    id: 'input-1',
-    type: 'text-input',
-    position: { x: 0, y: 0 },
-    data: {
-      label: 'Input Source',
-      inputPorts: [],
-      outputPorts: [
-        {
-          id: 'output',
-          type: 'text',
-          maxConnections: -1,
-          required: false,
-          description: 'Text output'
-        }
-      ],
-      config: {
-        text: 'Input from TextInputNode!'
-      }
-    }
-  };
+  const inputNode = createNodeFromExecutor(
+    'text',
+    textExecutor,
+    'input-1',
+    'Input Source',
+    { x: 0, y: 0 },
+    { text: 'Input from TextNode!' }
+  );
 
-  const passthroughTextNode: BaseNode = {
-    id: 'passthrough-text',
-    type: 'text',
-    position: { x: 200, y: 0 },
-    data: {
-      label: 'Passthrough Text Node',
-      inputPorts: [
-        {
-          id: 'input',
-          type: 'text',
-          maxConnections: 1,
-          required: false,
-          description: 'Text input (optional)'
-        }
-      ],
-      outputPorts: [
-        {
-          id: 'output',
-          type: 'text',
-          maxConnections: -1,
-          required: false,
-          description: 'Text output'
-        }
-      ],
-      config: {
-        text: 'This should be ignored since input is connected'
-      }
-    }
-  };
+  const passthroughTextNode = createNodeFromExecutor(
+    'text',
+    textExecutor,
+    'passthrough-text',
+    'Passthrough Text Node',
+    { x: 200, y: 0 },
+    { text: 'This should be ignored since input is connected' }
+  );
 
   const workflow2: Workflow = {
     nodes: [inputNode, passthroughTextNode],

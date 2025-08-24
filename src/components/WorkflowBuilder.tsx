@@ -3,8 +3,6 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useReducer } from 'react';
 import { BaseNode, Workflow, NodeExecutor } from '@/lib/types';
 import { ExecutionEngine, ProgressUpdate, WorkflowEvent, NodeStatus } from '@/lib/ExecutionEngine';
-import { TextInputNodeExecutor } from '@/lib/nodes/TextInputNode';
-import { TextOutputNodeExecutor } from '@/lib/nodes/TextOutputNode';
 import { TextNodeExecutor } from '@/lib/nodes/TextNode';
 import { CombineNodeExecutor } from '@/lib/nodes/CombineNode';
 import { OllamaNodeExecutor } from '@/lib/nodes/OllamaNode';
@@ -33,28 +31,12 @@ interface NodeDefinition {
 
 const NODE_DEFINITIONS: NodeDefinition[] = [
   {
-    type: 'text-input',
-    label: 'Text Input',
-    description: 'Static text input',
-    createExecutor: () => new TextInputNodeExecutor(),
-    icon: Type,
-    category: 'input'
-  },
-  {
     type: 'image',
     label: 'Image Input',
     description: 'Upload and process images',
     createExecutor: () => new ImageNodeExecutor(),
     icon: Image,
     category: 'input'
-  },
-  {
-    type: 'text-output',
-    label: 'Text Output',
-    description: 'Display text results',
-    createExecutor: () => new TextOutputNodeExecutor(),
-    icon: MessageSquare,
-    category: 'output'
   },
   {
     type: 'text',
@@ -94,9 +76,7 @@ export default function WorkflowBuilder() {
   
   // Store node executors for access in configuration components
   const [nodeExecutors] = useState(() => new Map<string, NodeExecutor>([
-    ['text-input', new TextInputNodeExecutor()],
     ['image', new ImageNodeExecutor()],
-    ['text-output', new TextOutputNodeExecutor()],
     ['text', new TextNodeExecutor()],
     ['combine', new CombineNodeExecutor()],
     ['ollama', new OllamaNodeExecutor()],
