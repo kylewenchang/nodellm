@@ -194,12 +194,8 @@ export class MouseHelper {
 
       case 'node':
         e.preventDefault();
-        this.onInteraction({
-          type: 'node-click',
-          nodeId: hitResult.nodeId!,
-          position: canvasPos,
-          additive: this.mouseState.keys.ctrl || this.mouseState.keys.meta,
-        });
+        // Node selection now happens on mouse up to distinguish between clicks and drags
+        // This just prevents the default action and marks the initial click type
         break;
 
       case 'connection':
@@ -387,7 +383,15 @@ export class MouseHelper {
     } else if (!this.mouseState.isDragging && this.initialClickType !== 'port') {
       // Simple click without drag (excluding port clicks which are handled above)
       const hitResult = this.hitTest(canvasPos);
-      if (hitResult.type === 'canvas') {
+      if (hitResult.type === 'node') {
+        // Node was clicked without dragging - this should trigger selection
+        this.onInteraction({
+          type: 'node-click',
+          nodeId: hitResult.nodeId!,
+          position: canvasPos,
+          additive: this.mouseState.keys.ctrl || this.mouseState.keys.meta,
+        });
+      } else if (hitResult.type === 'canvas') {
         this.onInteraction({
           type: 'canvas-click',
           position: canvasPos,

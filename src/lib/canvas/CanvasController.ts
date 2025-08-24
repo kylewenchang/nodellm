@@ -896,10 +896,9 @@ export class CanvasController {
 
     switch (interaction.type) {
       case 'node-click':
-        // Only select if node is not already selected (to avoid breaking multi-node drag)
-        if (interaction.additive || !this.isNodeSelected(interaction.nodeId)) {
-          this.selectNode(interaction.nodeId, interaction.additive);
-        }
+        // Always select the node when clicked (not dragged)
+        // This allows clicking on a selected node to deselect others and select just that node
+        this.selectNode(interaction.nodeId, interaction.additive);
         break;
 
       case 'node-drag-start':
