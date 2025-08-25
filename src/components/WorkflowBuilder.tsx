@@ -265,15 +265,33 @@ export default function WorkflowBuilder() {
   const updateNodeConfig = (nodeId: string, config: any) => {
     const currentNode = canvasState.nodes.find(n => n.id === nodeId);
     if (currentNode) {
+      // Handle special case for updating input ports
+      let updatedData = {
+        ...currentNode.data,
+        config: {
+          ...currentNode.data.config,
+          ...config
+        }
+      };
+      
+      // If the config includes _updateInputPorts, update the node's inputPorts array
+      if (config._updateInputPorts) {
+        updatedData = {
+          ...updatedData,
+          inputPorts: config._updateInputPorts
+        };
+        
+        // Remove the special flag from config before storing
+        const { _updateInputPorts, ...cleanConfig } = config;
+        updatedData.config = {
+          ...currentNode.data.config,
+          ...cleanConfig
+        };
+      }
+      
       const updatedNode = {
         ...currentNode,
-        data: {
-          ...currentNode.data,
-          config: {
-            ...currentNode.data.config,
-            ...config
-          }
-        }
+        data: updatedData
       };
       canvasController.updateNode(nodeId, updatedNode);
     }

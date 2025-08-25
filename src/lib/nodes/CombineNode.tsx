@@ -5,8 +5,9 @@ import { BaseNode as IBaseNode, ExecutionContext, ExecutionResult, NodeExecutor,
 import { BaseNode } from '../BaseNode';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Combine } from 'lucide-react';
+import { Combine, Plus, Minus } from 'lucide-react';
 import { ImageData } from './ImageNode';
 
 export interface CombineNodeConfig {
@@ -329,6 +330,54 @@ function CombineNodeConfig({ node, onConfigChange }: NodeConfigProps) {
     onConfigChange({ [key]: value });
   };
 
+  const handleAddInputPort = () => {
+    const currentPorts = [...node.data.inputPorts];
+    const newPortId = `input${currentPorts.length + 1}`;
+    
+    // Create new input port
+    const newPort = {
+      id: newPortId,
+      type: 'any' as const,
+      maxConnections: 1 as const,
+      required: false,
+      description: `Input ${currentPorts.length + 1} (text, image, or other data)`
+    };
+    
+    // Update the node's input ports and template
+    const updatedPorts = [...currentPorts, newPort];
+    const currentTemplate = config.template || '{input1} and {input2}';
+    const updatedTemplate = `${currentTemplate} {${newPortId}}`;
+    
+    // Since we need to update inputPorts (not just config), we need to trigger a special update
+    // that includes both the node data and config changes
+    onConfigChange({ 
+      inputCount: updatedPorts.length,
+      template: updatedTemplate,
+      // Include a special flag to indicate we need to update inputPorts
+      _updateInputPorts: updatedPorts
+    });
+  };
+
+  const handleRemoveInputPort = () => {
+    if (node.data.inputPorts.length > 2) {
+      const currentPorts = [...node.data.inputPorts];
+      const lastPort = currentPorts.pop()!;
+      
+      // Remove placeholder from template
+      const currentTemplate = config.template || '';
+      const placeholder = `{${lastPort.id}}`;
+      const updatedTemplate = currentTemplate.replace(new RegExp(`\\s*${placeholder.replace(/[{}]/g, '\\$&')}`, 'g'), '').trim();
+      
+      // Trigger update with new port configuration
+      onConfigChange({ 
+        inputCount: currentPorts.length,
+        template: updatedTemplate,
+        // Include a special flag to indicate we need to update inputPorts
+        _updateInputPorts: currentPorts
+      });
+    }
+  };
+
   return (
     <Card>
       <CardHeader className="pb-2">
@@ -376,6 +425,35 @@ function CombineNodeConfig({ node, onConfigChange }: NodeConfigProps) {
             </div>
           </div>
         )}
+
+        {/* Input Port Management */}
+        <div>
+          <label className="text-sm font-medium mb-2 block">Input Ports ({node.data.inputPorts.length})</label>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleAddInputPort}
+              className="flex-1"
+            >
+              <Plus className="w-3 h-3 mr-1" />
+              Add Port
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleRemoveInputPort}
+              disabled={node.data.inputPorts.length <= 2}
+              className="flex-1"
+            >
+              <Minus className="w-3 h-3 mr-1" />
+              Remove Port
+            </Button>
+          </div>
+          <div className="text-xs text-muted-foreground mt-1">
+            Minimum 2 inputs required. Additional ports are optional.
+          </div>
+        </div>
       </CardContent>
     </Card>
   );
