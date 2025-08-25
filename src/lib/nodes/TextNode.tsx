@@ -1,7 +1,8 @@
 import React from 'react';
-import { BaseNode, ExecutionContext, ExecutionResult, NodeExecutor, NodeConfigComponent, NodeConfigProps } from '../types';
+import { BaseNode, ExecutionContext, ExecutionResult, NodeExecutor, NodeConfigComponent, NodeConfigProps, NodeUIDefinition } from '../types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
+import { Type } from 'lucide-react';
 
 export interface TextConfig {
   text: string;
@@ -10,6 +11,16 @@ export interface TextConfig {
 export class TextNodeExecutor extends NodeExecutor {
   getConfigComponent(): NodeConfigComponent {
     return TextNodeConfig;
+  }
+
+  getUIDefinition(): NodeUIDefinition {
+    return {
+      type: 'text',
+      label: 'Text',
+      description: 'Unified text input/output node',
+      icon: Type,
+      category: 'input'
+    };
   }
 
   getNodeDefinition(): Pick<BaseNode, 'type' | 'data'> {

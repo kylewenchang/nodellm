@@ -113,10 +113,22 @@ export interface NodeConfigProps {
 
 export type NodeConfigComponent = React.ComponentType<NodeConfigProps>;
 
+// UI metadata for WorkflowBuilder
+export interface NodeUIDefinition {
+  type: string;
+  label: string;
+  description: string;
+  icon: React.ComponentType<{ className?: string }>;
+  category: 'input' | 'output' | 'transform' | 'ai';
+}
+
 // Node executor base class
 export abstract class NodeExecutor {
   abstract execute(context: ExecutionContext): Promise<ExecutionResult>;
   abstract getNodeDefinition(): Pick<BaseNode, 'type' | 'data'>;
+  
+  // Required: Return UI metadata for WorkflowBuilder
+  abstract getUIDefinition(): NodeUIDefinition;
   
   // Optional: Return a custom configuration component for this node type
   getConfigComponent?(): NodeConfigComponent;

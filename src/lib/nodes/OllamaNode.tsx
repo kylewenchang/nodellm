@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { BaseNode, ExecutionContext, ExecutionResult, NodeExecutor, NodeConfigComponent, NodeConfigProps } from '../types';
+import { BaseNode, ExecutionContext, ExecutionResult, NodeExecutor, NodeConfigComponent, NodeConfigProps, NodeUIDefinition } from '../types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
+import { Brain } from 'lucide-react';
 import { ImageData } from './ImageNode';
 
 export interface OllamaConfig {
@@ -36,11 +37,21 @@ export class OllamaNodeExecutor extends NodeExecutor {
     return OllamaNodeConfig;
   }
 
+  getUIDefinition(): NodeUIDefinition {
+    return {
+      type: 'ollama',
+      label: 'Ollama',
+      description: 'Local AI model with multimodal support',
+      icon: Brain,
+      category: 'ai'
+    };
+  }
+
   getNodeDefinition(): Pick<BaseNode, 'type' | 'data'> {
     return {
       type: 'ollama',
       data: {
-        label: 'Ollama AI Model',
+        label: 'Ollama',
         inputPorts: [
           {
             id: 'prompt',
@@ -463,7 +474,7 @@ function OllamaNodeConfig({ node, onConfigChange }: NodeConfigProps) {
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm">AI Model Configuration</CardTitle>
+        <CardTitle className="text-sm">Ollama Configuration</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div>

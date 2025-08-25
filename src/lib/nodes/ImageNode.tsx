@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
-import { BaseNode as IBaseNode, ExecutionContext, ExecutionResult, NodeExecutor, NodeConfigComponent, NodeConfigProps, InputPort, OutputPort } from '../types';
+import { BaseNode as IBaseNode, ExecutionContext, ExecutionResult, NodeExecutor, NodeConfigComponent, NodeConfigProps, InputPort, OutputPort, NodeUIDefinition } from '../types';
 import { BaseNode } from '../BaseNode';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -26,7 +26,7 @@ export interface ImageData {
 export class ImageNode extends BaseNode {
   constructor(id: string, position: { x: number; y: number }) {
     super(id, 'image', position, {
-      label: 'Image Input',
+      label: 'Image',
       inputPorts: [],
       outputPorts: [
         {
@@ -53,11 +53,21 @@ export class ImageNodeExecutor extends NodeExecutor {
     return ImageNodeConfig;
   }
 
+  getUIDefinition(): NodeUIDefinition {
+    return {
+      type: 'image',
+      label: 'Image',
+      description: 'Upload and process images',
+      icon: ImageIcon,
+      category: 'input'
+    };
+  }
+
   getNodeDefinition(): Pick<IBaseNode, 'type' | 'data'> {
     return {
       type: 'image',
       data: {
-        label: 'Image Input',
+        label: 'Image',
         inputPorts: [],
         outputPorts: [
           {

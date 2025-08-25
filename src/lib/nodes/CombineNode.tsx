@@ -1,11 +1,12 @@
 'use client';
 
 import React from 'react';
-import { BaseNode as IBaseNode, ExecutionContext, ExecutionResult, NodeExecutor, InputPort, OutputPort, NodeConfigComponent, NodeConfigProps } from '../types';
+import { BaseNode as IBaseNode, ExecutionContext, ExecutionResult, NodeExecutor, InputPort, OutputPort, NodeConfigComponent, NodeConfigProps, NodeUIDefinition } from '../types';
 import { BaseNode } from '../BaseNode';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Combine } from 'lucide-react';
 import { ImageData } from './ImageNode';
 
 export interface CombineNodeConfig {
@@ -31,7 +32,7 @@ export class CombineNode extends BaseNode {
     }
 
     super(id, 'combine', position, {
-      label: 'Combine Text',
+      label: 'Combine',
       inputPorts,
       outputPorts: [
         {
@@ -103,6 +104,16 @@ export class CombineNodeExecutor extends NodeExecutor {
     return CombineNodeConfig;
   }
 
+  getUIDefinition(): NodeUIDefinition {
+    return {
+      type: 'combine',
+      label: 'Combine',
+      description: 'Merge multiple inputs (text, images)',
+      icon: Combine,
+      category: 'transform'
+    };
+  }
+
   getNodeDefinition(): Pick<IBaseNode, 'type' | 'data'> {
     const inputCount = 2; // Default to 2 inputs
     const inputPorts = [];
@@ -120,7 +131,7 @@ export class CombineNodeExecutor extends NodeExecutor {
     return {
       type: 'combine',
       data: {
-        label: 'Combine Text',
+        label: 'Combine',
         inputPorts,
         outputPorts: [
           {

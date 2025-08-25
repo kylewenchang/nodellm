@@ -3,10 +3,7 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useReducer } from 'react';
 import { BaseNode, Workflow, NodeExecutor } from '@/lib/types';
 import { ExecutionEngine, ProgressUpdate, WorkflowEvent, NodeStatus } from '@/lib/ExecutionEngine';
-import { TextNodeExecutor } from '@/lib/nodes/TextNode';
-import { CombineNodeExecutor } from '@/lib/nodes/CombineNode';
-import { OllamaNodeExecutor } from '@/lib/nodes/OllamaNode';
-import { ImageNodeExecutor } from '@/lib/nodes/ImageNode';
+import { nodeRegistry } from '@/lib/nodeRegistry';
 import { CanvasController } from '@/lib/canvas/CanvasController';
 import { MouseHelper } from '@/lib/canvas/MouseHelper';
 import { initializeSettingsManager, getSettingsManager, logState, logRawEvent, AppSettings } from '@/lib/settings';
@@ -15,54 +12,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Settings, Play, Trash2, Plus, Sun, Moon, Brain, Type, Combine, MessageSquare, Image } from 'lucide-react';
+import { Settings, Play, Trash2, Plus, Sun, Moon, Type } from 'lucide-react';
 import { useTheme } from '@/components/theme-provider';
 import { SettingsPanel } from '@/components/SettingsPanel';
 
-interface NodeDefinition {
-  type: string;
-  label: string;
-  description: string;
-  createExecutor: () => NodeExecutor;
-  icon: React.ComponentType<{ className?: string }>;
-  category: 'input' | 'output' | 'transform' | 'ai';
-}
-
-
-const NODE_DEFINITIONS: NodeDefinition[] = [
-  {
-    type: 'image',
-    label: 'Image Input',
-    description: 'Upload and process images',
-    createExecutor: () => new ImageNodeExecutor(),
-    icon: Image,
-    category: 'input'
-  },
-  {
-    type: 'text',
-    label: 'Text Node',
-    description: 'Unified text input/output node',
-    createExecutor: () => new TextNodeExecutor(),
-    icon: Type,
-    category: 'input'
-  },
-  {
-    type: 'combine',
-    label: 'Combine Text',
-    description: 'Merge multiple inputs (text, images)',
-    createExecutor: () => new CombineNodeExecutor(),
-    icon: Combine,
-    category: 'transform'
-  },
-  {
-    type: 'ollama',
-    label: 'Ollama AI',
-    description: 'Local AI model with multimodal support',
-    createExecutor: () => new OllamaNodeExecutor(),
-    icon: Brain,
-    category: 'ai'
-  }
-];
+// Get node definitions from registry
+const NODE_DEFINITIONS = nodeRegistry.getAllUIDefinitions().map(uiDef => ({
+  ...uiDef,
+  createExecutor: () => nodeRegistry.createExecutor(uiDef.type)!
+}));
 
 export default function WorkflowBuilder() {
   // Transition duration for all selection state changes
@@ -75,12 +33,16 @@ export default function WorkflowBuilder() {
   const [canvasController] = useState(() => new CanvasController(executionEngine));
   
   // Store node executors for access in configuration components
-  const [nodeExecutors] = useState(() => new Map<string, NodeExecutor>([
-    ['image', new ImageNodeExecutor()],
-    ['text', new TextNodeExecutor()],
-    ['combine', new CombineNodeExecutor()],
-    ['ollama', new OllamaNodeExecutor()],
-  ]));
+  const [nodeExecutors] = useState(() => {
+    const map = new Map<string, NodeExecutor>();
+    for (const type of nodeRegistry.getRegisteredTypes()) {
+      const executor = nodeRegistry.createExecutor(type);
+      if (executor) {
+        map.set(type, executor);
+      }
+    }
+    return map;
+  });
   const [, forceRender] = useReducer(x => x + 1, 0);
   const [selectedNode, setSelectedNode] = useState<BaseNode | null>(null);
   const [executionResults, setExecutionResults] = useState<Map<string, any> | null>(null);
