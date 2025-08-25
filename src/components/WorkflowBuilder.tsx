@@ -16,6 +16,16 @@ import { Settings, Play, Trash2, Plus, Sun, Moon, Type } from 'lucide-react';
 import { useTheme } from '@/components/theme-provider';
 import { SettingsPanel } from '@/components/SettingsPanel';
 
+// Type for node definitions used in the palette
+interface NodeDefinition {
+  type: string;
+  label: string;
+  description: string;
+  icon: React.ComponentType<{ className?: string }>;
+  category: 'input' | 'output' | 'transform' | 'ai';
+  createExecutor: () => NodeExecutor;
+}
+
 // Get node definitions from registry
 const NODE_DEFINITIONS = nodeRegistry.getAllUIDefinitions().map(uiDef => ({
   ...uiDef,
@@ -630,6 +640,26 @@ export default function WorkflowBuilder() {
                       </div>
                     );
                   })}
+
+                  {/* Inline Node Component */}
+                  {(() => {
+                    const executor = nodeExecutors?.get(node.type);
+                    if (executor?.getInlineComponent) {
+                      const InlineComponent = executor.getInlineComponent();
+                      return (
+                        <div className="mt-2 pt-2 border-t border-muted-foreground/20">
+                          <InlineComponent
+                            node={node}
+                            onConfigChange={(config) => updateNodeConfig(node.id, config)}
+                            executionResults={executionResults || undefined}
+                            workflow={workflow}
+                            isCompact={true}
+                          />
+                        </div>
+                      );
+                    }
+                    return null;
+                  })()}
 
                   {executionResults && executionResults.has(node.id) && (() => {
                     const result = executionResults.get(node.id);

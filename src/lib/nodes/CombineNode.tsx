@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { BaseNode as IBaseNode, ExecutionContext, ExecutionResult, NodeExecutor, InputPort, OutputPort, NodeConfigComponent, NodeConfigProps, NodeUIDefinition } from '../types';
+import { BaseNode as IBaseNode, ExecutionContext, ExecutionResult, NodeExecutor, InputPort, OutputPort, NodeConfigComponent, NodeConfigProps, NodeUIDefinition, NodeInlineComponent, NodeInlineProps } from '../types';
 import { BaseNode } from '../BaseNode';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -103,6 +103,10 @@ export class CombineNode extends BaseNode {
 export class CombineNodeExecutor extends NodeExecutor {
   getConfigComponent(): NodeConfigComponent {
     return CombineNodeConfig;
+  }
+  
+  getInlineComponent(): NodeInlineComponent {
+    return CombineNodeInline;
   }
 
   getUIDefinition(): NodeUIDefinition {
@@ -456,5 +460,51 @@ function CombineNodeConfig({ node, onConfigChange }: NodeConfigProps) {
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+// Combine Node Inline Component - displayed within the node itself
+function CombineNodeInline({ node, onConfigChange, isCompact }: NodeInlineProps) {
+  const config = node.data.config as CombineNodeConfig;
+
+  const handleModeChange = (value: string) => {
+    onConfigChange({ mode: value });
+  };
+
+  const handleSeparatorChange = (value: string) => {
+    onConfigChange({ separator: value });
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="text-xs text-muted-foreground">Combine Mode</div>
+      <Select value={config.mode} onValueChange={handleModeChange}>
+        <SelectTrigger className="h-7 text-xs">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="join">Join</SelectItem>
+          <SelectItem value="concatenate">Concatenate</SelectItem>
+          <SelectItem value="template">Template</SelectItem>
+          <SelectItem value="multimodal">Multimodal</SelectItem>
+        </SelectContent>
+      </Select>
+      
+      {config.mode === 'join' && (
+        <div className="space-y-1">
+          <div className="text-xs text-muted-foreground">Separator</div>
+          <Input
+            value={config.separator || ' '}
+            onChange={(e) => handleSeparatorChange(e.target.value)}
+            placeholder="Separator"
+            className="h-7 text-xs"
+          />
+        </div>
+      )}
+      
+      <div className="text-xs text-muted-foreground">
+        Inputs: {node.data.inputPorts.length}
+      </div>
+    </div>
   );
 }

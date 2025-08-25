@@ -113,6 +113,17 @@ export interface NodeConfigProps {
 
 export type NodeConfigComponent = React.ComponentType<NodeConfigProps>;
 
+// Props for inline node components (rendered inside the node)
+export interface NodeInlineProps {
+  node: BaseNode;
+  onConfigChange: (config: any) => void;
+  executionResults?: Map<string, any>;
+  workflow?: any;
+  isCompact?: boolean; // For smaller inline display
+}
+
+export type NodeInlineComponent = React.ComponentType<NodeInlineProps>;
+
 // UI metadata for WorkflowBuilder
 export interface NodeUIDefinition {
   type: string;
@@ -132,6 +143,9 @@ export abstract class NodeExecutor {
   
   // Optional: Return a custom configuration component for this node type
   getConfigComponent?(): NodeConfigComponent;
+  
+  // Optional: Return an inline component to be rendered within the node
+  getInlineComponent?(): NodeInlineComponent;
   
   // Optional: Create a dynamic node instance with port management capabilities
   createDynamicNode?(nodeId: string, position: { x: number; y: number }): BaseNode;

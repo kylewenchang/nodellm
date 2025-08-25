@@ -1,5 +1,5 @@
 import React from 'react';
-import { BaseNode, ExecutionContext, ExecutionResult, NodeExecutor, NodeConfigComponent, NodeConfigProps, NodeUIDefinition } from '../types';
+import { BaseNode, ExecutionContext, ExecutionResult, NodeExecutor, NodeConfigComponent, NodeConfigProps, NodeUIDefinition, NodeInlineComponent, NodeInlineProps } from '../types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { Type } from 'lucide-react';
@@ -11,6 +11,10 @@ export interface TextConfig {
 export class TextNodeExecutor extends NodeExecutor {
   getConfigComponent(): NodeConfigComponent {
     return TextNodeConfig;
+  }
+
+  getInlineComponent(): NodeInlineComponent {
+    return TextNodeInline;
   }
 
   getUIDefinition(): NodeUIDefinition {
@@ -163,5 +167,46 @@ function TextNodeConfig({ node, onConfigChange, executionResults, workflow }: No
         )}
       </CardContent>
     </Card>
+  );
+}
+
+// Text Node Inline Component - displayed within the node itself
+function TextNodeInline({ node, onConfigChange, executionResults, workflow, isCompact }: NodeInlineProps) {
+  const config = node.data.config as TextConfig;
+
+  const handleChange = (value: string) => {
+    onConfigChange({ text: value });
+  };
+
+  // Get the execution result to check for actual input value
+  const result = executionResults?.get(node.id);
+  
+  // Check if this node has any incoming connections
+  const hasInputConnection = workflow?.connections?.some((connection: any) => 
+    connection.target === node.id && connection.targetPort === 'input'
+  ) || false;
+  
+  const actualInputValue = result?.inputs?.input;
+  
+  // Show actual input value if available, otherwise show config text
+  const displayValue = hasInputConnection && actualInputValue !== undefined 
+    ? actualInputValue 
+    : config.text || '';
+
+  return (
+    <div className="space-y-1">
+      <div className="text-xs text-muted-foreground">
+        {hasInputConnection ? 'Input (editable)' : 'Text Content'}
+      </div>
+      <Textarea
+        value={displayValue}
+        onChange={(e) => handleChange(e.target.value)}
+        placeholder={hasInputConnection 
+          ? "Edit input..." 
+          : "Enter text..."}
+        rows={isCompact ? 2 : 3}
+        className="text-xs resize-none"
+      />
+    </div>
   );
 }
