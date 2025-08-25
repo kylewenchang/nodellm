@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Settings, Play, Trash2, Plus, Sun, Moon, Type } from 'lucide-react';
 import { useTheme } from '@/components/theme-provider';
 import { SettingsPanel } from '@/components/SettingsPanel';
+import { InteractiveWrapper } from '@/components/ui/interactive-wrapper';
 
 // Type for node definitions used in the palette
 interface NodeDefinition {
@@ -647,7 +648,7 @@ export default function WorkflowBuilder() {
                     if (executor?.getInlineComponent) {
                       const InlineComponent = executor.getInlineComponent();
                       return (
-                        <div className="mt-2 pt-2 border-t border-muted-foreground/20">
+                        <InteractiveWrapper className="mt-2 pt-2 border-t border-muted-foreground/20">
                           <InlineComponent
                             node={node}
                             onConfigChange={(config) => updateNodeConfig(node.id, config)}
@@ -655,7 +656,7 @@ export default function WorkflowBuilder() {
                             workflow={workflow}
                             isCompact={true}
                           />
-                        </div>
+                        </InteractiveWrapper>
                       );
                     }
                     return null;
