@@ -463,10 +463,13 @@ export class MouseHelper {
       case 'a':
       case 'A':
         if (e.ctrlKey || e.metaKey) {
-          e.preventDefault();
-          this.onInteraction({
-            type: 'key-select-all',
-          });
+          // Only handle select-all if not typing in an input field
+          if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+            e.preventDefault();
+            this.onInteraction({
+              type: 'key-select-all',
+            });
+          }
         }
         break;
         

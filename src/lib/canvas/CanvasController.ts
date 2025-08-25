@@ -1024,7 +1024,17 @@ export class CanvasController {
         break;
 
       case 'key-select-all':
-        this.selectNodes(this.state.nodes.map(n => n.id));
+        // Select all nodes
+        this.state.interaction.selectedNodes = this.state.nodes.map(n => n.id);
+        // Select all connections
+        this.state.interaction.selectedConnections = this.state.connections.map(c => c.id);
+        
+        logState('Selected all nodes and connections', {
+          nodeCount: this.state.interaction.selectedNodes.length,
+          connectionCount: this.state.interaction.selectedConnections.length,
+          action: "select_all"
+        });
+        this.render();
         break;
         
       case 'key-copy':
