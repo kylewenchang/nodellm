@@ -564,6 +564,19 @@ export default function WorkflowBuilder() {
                 className={`absolute cursor-pointer min-w-48 select-none hover:shadow-md ${
                   isDragging ? 'z-40' : 'z-10'
                 }`}
+                onClick={(e) => {
+                  // If clicking outside the interactive zone, blur any focused inputs
+                  const target = e.target as HTMLElement;
+                  const interactiveZone = target.closest('[data-interactive-zone]');
+                  if (!interactiveZone) {
+                    // Blur any focused input/textarea within this node
+                    const nodeElement = e.currentTarget;
+                    const focusedInput = nodeElement.querySelector('input:focus, textarea:focus, select:focus') as HTMLElement;
+                    if (focusedInput) {
+                      focusedInput.blur();
+                    }
+                  }
+                }}
                 style={{
                   left: node.position.x,
                   top: node.position.y,

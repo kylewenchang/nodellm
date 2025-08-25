@@ -12,57 +12,32 @@ interface InteractiveWrapperProps {
 export function InteractiveWrapper({ children, className = '' }: InteractiveWrapperProps) {
   const handleMouseDown = (e: React.MouseEvent) => {
     e.stopPropagation();
-  };
-
-  const handleMouseUp = (e: React.MouseEvent) => {
-    e.stopPropagation();
+    // Ensure any clicked input gets focus
+    const target = e.target as HTMLElement;
+    if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
+      target.focus();
+    }
   };
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
   };
 
-  const handleDoubleClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-  };
-
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    e.stopPropagation();
-  };
-
-  const handleKeyUp = (e: React.KeyboardEvent) => {
-    e.stopPropagation();
-  };
-
-  const handleFocus = (e: React.FocusEvent) => {
-    e.stopPropagation();
-  };
-
-  const handleBlur = (e: React.FocusEvent) => {
-    e.stopPropagation();
-  };
-
-  const handleInput = (e: React.FormEvent) => {
-    e.stopPropagation();
-  };
-
-  const handleChange = (e: React.ChangeEvent) => {
-    e.stopPropagation();
+    // Only stop propagation for specific keys that might interfere with canvas
+    if (['Delete', 'Backspace', 'Escape'].includes(e.key)) {
+      e.stopPropagation();
+    }
+    // Let other keys through (typing, etc.)
   };
 
   return (
     <div
       className={className}
+      data-interactive-zone="true"
       onMouseDown={handleMouseDown}
-      onMouseUp={handleMouseUp}
       onClick={handleClick}
-      onDoubleClick={handleDoubleClick}
       onKeyDown={handleKeyDown}
-      onKeyUp={handleKeyUp}
-      onFocus={handleFocus}
-      onBlur={handleBlur}
-      onInput={handleInput}
-      onChange={handleChange}
     >
       {children}
     </div>
