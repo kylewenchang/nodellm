@@ -66,13 +66,6 @@ export class OllamaNodeExecutor extends NodeExecutor {
             maxConnections: 1,
             required: false,
             description: 'System prompt (optional)'
-          },
-          {
-            id: 'images',
-            type: 'image',
-            maxConnections: 1,
-            required: false,
-            description: 'Direct image input (alternative to multimodal prompt)'
           }
         ],
         outputPorts: [
@@ -106,7 +99,6 @@ export class OllamaNodeExecutor extends NodeExecutor {
     const config = context.config as OllamaConfig;
     const promptInput = context.inputs.prompt;
     const systemPrompt = context.inputs.system as string || config.system_prompt || '';
-    const directImages = context.inputs.images as ImageData;
 
     if (!promptInput) {
       return {
@@ -123,33 +115,6 @@ export class OllamaNodeExecutor extends NodeExecutor {
         const response = await this.callOllamaMultimodal(
           multimodalInput.text, 
           multimodalInput.images, 
-          systemPrompt, 
-          config
-        );
-        
-        return {
-          success: true,
-          outputs: {
-            response: response.response,
-            metadata: {
-              model: response.model,
-              total_duration: response.total_duration,
-              load_duration: response.load_duration,
-              prompt_eval_count: response.prompt_eval_count,
-              prompt_eval_duration: response.prompt_eval_duration,
-              eval_count: response.eval_count,
-              eval_duration: response.eval_duration,
-              created_at: response.created_at
-            }
-          }
-        };
-      }
-      
-      // Handle direct image input
-      if (directImages) {
-        const response = await this.callOllamaMultimodal(
-          String(promptInput), 
-          [directImages], 
           systemPrompt, 
           config
         );
