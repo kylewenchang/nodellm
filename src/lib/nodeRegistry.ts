@@ -1,5 +1,6 @@
 import { NodeExecutor, NodeUIDefinition } from './types';
 import { OllamaNodeExecutor } from './nodes/OllamaNode';
+import { GeminiNodeExecutor } from './nodes/GeminiNode';
 import { CombineNodeExecutor } from './nodes/CombineNode';
 import { ImageNodeExecutor } from './nodes/ImageNode';
 import { TextNodeExecutor } from './nodes/TextNode';
@@ -15,6 +16,7 @@ class NodeRegistry {
     this.register(() => new ImageNodeExecutor());
     this.register(() => new CombineNodeExecutor());
     this.register(() => new OllamaNodeExecutor());
+    this.register(() => new GeminiNodeExecutor());
   }
 
   private register(createExecutor: () => NodeExecutor) {
