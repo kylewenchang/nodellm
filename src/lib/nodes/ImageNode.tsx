@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
-import { BaseNode as IBaseNode, ExecutionContext, ExecutionResult, NodeExecutor, NodeConfigComponent, NodeConfigProps, InputPort, OutputPort, NodeUIDefinition } from '../types';
+import { BaseNode as IBaseNode, ExecutionContext, ExecutionResult, NodeExecutor, NodeConfigComponent, NodeConfigProps, NodeInlineComponent, NodeInlineProps, InputPort, OutputPort, NodeUIDefinition } from '../types';
 import { BaseNode } from '../BaseNode';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -51,6 +51,10 @@ export class ImageNode extends BaseNode {
 export class ImageNodeExecutor extends NodeExecutor {
   getConfigComponent(): NodeConfigComponent {
     return ImageNodeConfig;
+  }
+
+  getInlineComponent(): NodeInlineComponent {
+    return ImageNodeInline;
   }
 
   getUIDefinition(): NodeUIDefinition {
@@ -305,5 +309,153 @@ function ImageNodeConfig({ node, onConfigChange }: NodeConfigProps) {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+// Image Node Inline Component - displayed within the node itself
+function ImageNodeInline({ node, onConfigChange, isCompact }: NodeInlineProps) {
+  const config = node.data.config as ImageNodeConfig;
+  const [dragOver, setDragOver] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileSelect = async (file: File) => {
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      alert('Please select an image file');
+      return;
+    }
+
+    // Validate file size (max 10MB)
+    const maxSize = 10 * 1024 * 1024; // 10MB
+    if (file.size > maxSize) {
+      alert('File size must be less than 10MB');
+      return;
+    }
+
+    try {
+      const base64Data = await fileToBase64(file);
+      
+      onConfigChange({
+        imageData: base64Data,
+        fileName: file.name,
+        fileSize: file.size,
+        mimeType: file.type
+      });
+    } catch (error) {
+      console.error('Error processing file:', error);
+      alert('Error processing file');
+    }
+  };
+
+  const handleFileInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      handleFileSelect(file);
+    }
+  };
+
+  const handleDrop = (event: React.DragEvent) => {
+    event.preventDefault();
+    event.stopPropagation(); // Prevent bubbling to canvas
+    setDragOver(false);
+    
+    const file = event.dataTransfer.files[0];
+    if (file) {
+      handleFileSelect(file);
+    }
+  };
+
+  const handleDragOver = (event: React.DragEvent) => {
+    event.preventDefault();
+    event.stopPropagation(); // Prevent bubbling to canvas
+    setDragOver(true);
+  };
+
+  const handleDragLeave = (event: React.DragEvent) => {
+    event.preventDefault();
+    event.stopPropagation(); // Prevent bubbling to canvas
+    setDragOver(false);
+  };
+
+  const handleRemoveImage = () => {
+    onConfigChange({
+      imageData: undefined,
+      fileName: '',
+      fileSize: 0,
+      mimeType: '',
+      description: ''
+    });
+  };
+
+  const formatFileSize = (bytes: number) => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
+
+  return (
+    <div className="space-y-2 w-full">
+      <div className="text-xs text-muted-foreground">Image</div>
+      
+      {config.imageData ? (
+        <div className="space-y-2">
+          {/* Image preview - smaller for inline display */}
+          <div className="relative border rounded overflow-hidden bg-gray-50">
+            <img
+              src={`data:${config.mimeType};base64,${config.imageData}`}
+              alt={config.fileName}
+              className={`w-full object-cover ${isCompact ? 'h-20' : 'h-24'}`}
+            />
+            <Button
+              onClick={handleRemoveImage}
+              variant="secondary"
+              size="sm"
+              className="absolute top-1 right-1 h-6 w-6 p-0"
+            >
+              <X className="h-3 w-3" />
+            </Button>
+          </div>
+          
+          {/* File info - compact for inline display */}
+          <div className="text-xs space-y-1">
+            <div className="font-medium truncate">{config.fileName}</div>
+            <div className="text-muted-foreground">
+              {formatFileSize(config.fileSize || 0)}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div
+          className={`border-2 border-dashed rounded p-3 text-center transition-colors cursor-pointer ${
+            dragOver 
+              ? 'border-blue-400 bg-blue-50' 
+              : 'border-gray-300 hover:border-gray-400'
+          }`}
+          onDrop={handleDrop}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleFileInputChange}
+            className="hidden"
+          />
+          
+          <ImageIcon className={`mx-auto mb-1 text-gray-400 ${isCompact ? 'h-6 w-6' : 'h-8 w-8'}`} />
+          
+          <div className="space-y-1">
+            <div className="text-xs font-medium">Drop image</div>
+            <div className="text-xs text-muted-foreground">
+              or click to select
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
