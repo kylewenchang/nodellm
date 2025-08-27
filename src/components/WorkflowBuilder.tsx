@@ -1,17 +1,15 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useLayoutEffect, useReducer } from 'react';
-import { BaseNode, Workflow, NodeExecutor } from '@/lib/types';
-import { ExecutionEngine, ProgressUpdate, WorkflowEvent, NodeStatus } from '@/lib/ExecutionEngine';
+import { BaseNode, NodeExecutor } from '@/lib/types';
+import { ExecutionEngine, ProgressUpdate, NodeStatus } from '@/lib/ExecutionEngine';
 import { nodeRegistry } from '@/lib/nodeRegistry';
 import { CanvasController } from '@/lib/canvas/CanvasController';
 import { MouseHelper } from '@/lib/canvas/MouseHelper';
-import { initializeSettingsManager, getSettingsManager, logState, logRawEvent, AppSettings } from '@/lib/settings';
+import { initializeSettingsManager, logState, AppSettings } from '@/lib/settings';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Settings, Play, Trash2, Plus, Sun, Moon, Type } from 'lucide-react';
 import { useTheme } from '@/components/theme-provider';
 import { SettingsPanel } from '@/components/SettingsPanel';
@@ -657,9 +655,8 @@ export default function WorkflowBuilder() {
 
                   {/* Inline Node Component */}
                   {(() => {
-                    const executor = nodeExecutors?.get(node.type);
-                    if (executor?.getInlineComponent) {
-                      const InlineComponent = executor.getInlineComponent();
+                    const InlineComponent = nodeRegistry.getInlineComponent(node.type);
+                    if (InlineComponent) {
                       return (
                         <InteractiveWrapper className="mt-2 pt-2 border-t border-muted-foreground/20">
                           <InlineComponent
@@ -850,7 +847,6 @@ export default function WorkflowBuilder() {
                       onConfigChange={(config) => updateNodeConfig(selectedNode.id, config)}
                       executionResults={executionResults || undefined}
                       workflow={workflow}
-                      nodeExecutors={nodeExecutors}
                     />
                   </div>
 
@@ -928,20 +924,18 @@ interface NodeConfigFormProps {
   onConfigChange: (config: any) => void;
   executionResults?: Map<string, any>;
   workflow?: any;
-  nodeExecutors?: Map<string, NodeExecutor>;
 }
 
-function NodeConfigForm({ node, onConfigChange, executionResults, workflow, nodeExecutors }: NodeConfigFormProps) {
+function NodeConfigForm({ node, onConfigChange, executionResults, workflow }: NodeConfigFormProps) {
   const config = node.data.config;
 
   const handleChange = (key: string, value: any) => {
     onConfigChange({ [key]: value });
   };
 
-  // Check if the node executor has a custom configuration component
-  const executor = nodeExecutors?.get(node.type);
-  if (executor?.getConfigComponent) {
-    const ConfigComponent = executor.getConfigComponent();
+  // Check if the node type has a custom configuration component
+  const ConfigComponent = nodeRegistry.getConfigComponent(node.type);
+  if (ConfigComponent) {
     return (
       <ConfigComponent
         node={node}
@@ -952,11 +946,48 @@ function NodeConfigForm({ node, onConfigChange, executionResults, workflow, node
     );
   }
 
-  // Fallback for nodes without custom components (shouldn't happen with new architecture)
+  // Fallback: render basic form for nodes without custom components
   return (
     <Card>
-      <CardContent className="text-sm text-muted-foreground p-4">
-        No configuration component found for this node type.
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm">{node.data.label} Configuration</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {Object.entries(node.data.config).map(([key, value]) => {
+          if (key.startsWith('_') || key === 'dynamicPortConfig') return null;
+          
+          const label = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+          
+          if (typeof value === 'string') {
+            return (
+              <div key={key}>
+                <label className="text-sm font-medium mb-1 block">{label}</label>
+                <Input
+                  value={value}
+                  onChange={(e) => onConfigChange({ [key]: e.target.value })}
+                  placeholder={`Enter ${label.toLowerCase()}...`}
+                />
+              </div>
+            );
+          } else if (typeof value === 'number') {
+            return (
+              <div key={key}>
+                <label className="text-sm font-medium mb-1 block">{label}</label>
+                <Input
+                  type="number"
+                  value={value}
+                  onChange={(e) => onConfigChange({ [key]: parseFloat(e.target.value) })}
+                />
+              </div>
+            );
+          }
+          return null;
+        }).filter(Boolean)}
+        {Object.keys(node.data.config).filter(key => !key.startsWith('_') && key !== 'dynamicPortConfig').length === 0 && (
+          <div className="text-sm text-muted-foreground">
+            This node has no configuration options.
+          </div>
+        )}
       </CardContent>
     </Card>
   );
