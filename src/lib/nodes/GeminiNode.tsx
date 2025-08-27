@@ -108,6 +108,15 @@ export class GeminiNodeExecutor extends NodeExecutor {
     try {
       const genAI = new GoogleGenAI({ apiKey: config.apiKey });
 
+      // Debug logging
+      console.log('GeminiNode received input:', {
+        type: typeof promptInput,
+        value: promptInput,
+        hasData: promptInput && typeof promptInput === 'object' && 'data' in promptInput,
+        hasMimeType: promptInput && typeof promptInput === 'object' && 'mimeType' in promptInput,
+        hasCombined: promptInput && typeof promptInput === 'object' && 'combined' in promptInput
+      });
+
       // Handle multimodal input from CombineNode
       if (typeof promptInput === 'object' && promptInput.combined) {
         const multimodalInput = promptInput as { images: ImageData[]; text: string; combined: boolean };
@@ -115,6 +124,27 @@ export class GeminiNodeExecutor extends NodeExecutor {
           genAI,
           multimodalInput.text, 
           multimodalInput.images, 
+          systemInstruction, 
+          config
+        );
+        
+        return {
+          success: true,
+          outputs: {
+            response: response.text,
+            metadata: response.metadata
+          }
+        };
+      }
+
+      // Handle raw ImageData directly from Image Node
+      if (typeof promptInput === 'object' && promptInput !== null && 
+          'data' in promptInput && 'mimeType' in promptInput && !promptInput.combined) {
+        const imageData = promptInput as ImageData;
+        const response = await this.callGeminiMultimodal(
+          genAI,
+          '', // Empty text prompt - rely on system instruction
+          [imageData], 
           systemInstruction, 
           config
         );
@@ -238,12 +268,23 @@ export class GeminiNodeExecutor extends NodeExecutor {
   ): Promise<{ text: string; metadata: Record<string, unknown> }> {
     try {
       // Convert images to Gemini format
-      const imageParts = images.map(img => ({
-        inlineData: {
-          data: img.data.split(',')[1], // Remove data:image/xxx;base64, prefix
-          mimeType: img.mimeType || 'image/jpeg'
-        }
-      }));
+      console.log('Gemini processing images:', images.map(img => ({
+        hasData: !!img.data,
+        dataLength: img.data?.length || 0,
+        mimeType: img.mimeType,
+        hasCommaInData: img.data?.includes(',') || false
+      })));
+      
+      const imageParts = images.map(img => {
+        const processedData = img.data.includes(',') ? img.data.split(',')[1] : img.data;
+        console.log('Processed image data length:', processedData.length);
+        return {
+          inlineData: {
+            data: processedData, // Handle both prefixed and raw base64
+            mimeType: img.mimeType || 'image/jpeg'
+          }
+        };
+      });
 
       // Create multipart content
       const contents = [

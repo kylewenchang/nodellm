@@ -96,12 +96,51 @@ export class OllamaNodeExecutor extends NodeExecutor {
     }
 
     try {
+      // Debug logging
+      console.log('OLD OllamaNodeExecutor received input:', {
+        type: typeof promptInput,
+        value: promptInput,
+        hasData: promptInput && typeof promptInput === 'object' && 'data' in promptInput,
+        hasMimeType: promptInput && typeof promptInput === 'object' && 'mimeType' in promptInput,
+        hasCombined: promptInput && typeof promptInput === 'object' && 'combined' in promptInput
+      });
+
       // Handle multimodal input from CombineNode
       if (typeof promptInput === 'object' && promptInput.combined) {
         const multimodalInput = promptInput as { images: ImageData[]; text: string; combined: boolean };
         const response = await this.callOllamaMultimodal(
           multimodalInput.text, 
           multimodalInput.images, 
+          systemPrompt, 
+          config
+        );
+        
+        return {
+          success: true,
+          outputs: {
+            response: response.response,
+            metadata: {
+              model: response.model,
+              total_duration: response.total_duration,
+              load_duration: response.load_duration,
+              prompt_eval_count: response.prompt_eval_count,
+              prompt_eval_duration: response.prompt_eval_duration,
+              eval_count: response.eval_count,
+              eval_duration: response.eval_duration,
+              created_at: response.created_at
+            }
+          }
+        };
+      }
+
+      // Handle raw ImageData directly from Image Node
+      if (typeof promptInput === 'object' && promptInput !== null && 
+          'data' in promptInput && 'mimeType' in promptInput && !promptInput.combined) {
+        console.log('OLD OllamaNodeExecutor: Detected raw ImageData, processing as multimodal');
+        const imageData = promptInput as ImageData;
+        const response = await this.callOllamaMultimodal(
+          systemPrompt || 'Describe what you see in this image.', // Use system prompt or default
+          [imageData], 
           systemPrompt, 
           config
         );

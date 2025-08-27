@@ -109,12 +109,58 @@ export class OllamaNodeExecutor extends NodeExecutor {
     }
 
     try {
+      // Debug logging
+      console.log('OllamaNode received input:', {
+        type: typeof promptInput,
+        value: promptInput,
+        hasData: promptInput && typeof promptInput === 'object' && 'data' in promptInput,
+        hasMimeType: promptInput && typeof promptInput === 'object' && 'mimeType' in promptInput,
+        hasCombined: promptInput && typeof promptInput === 'object' && 'combined' in promptInput
+      });
+
       // Handle multimodal input from CombineNode
       if (typeof promptInput === 'object' && promptInput.combined) {
         const multimodalInput = promptInput as { images: ImageData[]; text: string; combined: boolean };
         const response = await this.callOllamaMultimodal(
           multimodalInput.text, 
           multimodalInput.images, 
+          systemPrompt, 
+          config
+        );
+        
+        return {
+          success: true,
+          outputs: {
+            response: response.response,
+            metadata: {
+              model: response.model,
+              total_duration: response.total_duration,
+              load_duration: response.load_duration,
+              prompt_eval_count: response.prompt_eval_count,
+              prompt_eval_duration: response.prompt_eval_duration,
+              eval_count: response.eval_count,
+              eval_duration: response.eval_duration,
+              created_at: response.created_at
+            }
+          }
+        };
+      }
+
+      // Handle raw ImageData directly from Image Node
+      if (typeof promptInput === 'object' && promptInput !== null && 
+          'data' in promptInput && 'mimeType' in promptInput && !promptInput.combined) {
+        console.log('OllamaNode: Detected raw ImageData, processing as multimodal');
+        const imageData = promptInput as ImageData;
+        console.log('ImageData details:', {
+          hasData: !!imageData.data,
+          mimeType: imageData.mimeType,
+          fileName: imageData.fileName,
+          dataLength: imageData.data?.length || 0
+        });
+        
+        const response = await this.callOllamaMultimodal(
+          systemPrompt || 'Describe what you see in this image.', // Use system prompt or default
+          [imageData], 
           systemPrompt, 
           config
         );
@@ -261,6 +307,14 @@ export class OllamaNodeExecutor extends NodeExecutor {
     // Convert images to Ollama format (base64)
     const imagePrompts = images.map(img => img.data);
     
+    console.log('OllamaNode: Sending multimodal request:', {
+      prompt,
+      systemPrompt,
+      imageCount: images.length,
+      imageDataLengths: images.map(img => img.data?.length || 0),
+      model: config.model
+    });
+    
     const requestBody = {
       model: config.model,
       prompt: prompt,
@@ -272,6 +326,14 @@ export class OllamaNodeExecutor extends NodeExecutor {
         num_predict: config.max_tokens || 2000
       }
     };
+    
+    console.log('Request body structure:', {
+      hasModel: !!requestBody.model,
+      hasPrompt: !!requestBody.prompt,
+      hasSystem: !!requestBody.system,
+      hasImages: !!requestBody.images,
+      imageArrayLength: requestBody.images?.length || 0
+    });
 
     const response = await fetch(ollamaUrl, {
       method: 'POST',
