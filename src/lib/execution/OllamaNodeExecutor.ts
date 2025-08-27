@@ -1,5 +1,6 @@
 import { ExecutionContext, ExecutionResult, NodeExecutor, NodeUIDefinition, BaseNode } from '../types';
 import { ImageData } from '../ui/ImageNodeConfig';
+import { getOllamaUrl } from '../settings';
 
 export interface OllamaConfig {
   model: string;
@@ -192,7 +193,7 @@ export class OllamaNodeExecutor extends NodeExecutor {
   }
 
   private async callOllama(prompt: string, systemPrompt: string, config: OllamaConfig): Promise<OllamaResponse> {
-    const ollamaUrl = 'http://localhost:11434/api/generate';
+    const ollamaUrl = `${getOllamaUrl()}/api/generate`;
     
     const requestBody = {
       model: config.model,
@@ -282,7 +283,7 @@ export class OllamaNodeExecutor extends NodeExecutor {
     systemPrompt: string, 
     config: OllamaConfig
   ): Promise<OllamaResponse> {
-    const ollamaUrl = 'http://localhost:11434/api/generate';
+    const ollamaUrl = `${getOllamaUrl()}/api/generate`;
     
     // Convert images to Ollama format (base64)
     const imagePrompts = images.map(img => img.data);

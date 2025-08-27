@@ -7,8 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
-import { X, Settings, TestTube, Activity, Grid, Mouse } from 'lucide-react';
-import { getSettingsManager, AppSettings, LoggingSettings, testLoggingStyles } from '@/lib/settings';
+import { X, Settings, TestTube, Activity, Grid, Mouse, Brain } from 'lucide-react';
+import { getSettingsManager, AppSettings, LoggingSettings, testLoggingStyles, buildOllamaUrl } from '@/lib/settings';
 
 interface SettingsPanelProps {
   onClose: () => void;
@@ -18,7 +18,8 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [testResults, setTestResults] = useState<string>('');
   const [isLoading, setIsLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<'logging' | 'canvas' | 'performance' | 'tests'>('logging');
+  const [activeTab, setActiveTab] = useState<'logging' | 'canvas' | 'performance' | 'ollama' | 'tests'>('logging');
+  const [connectionTestResult, setConnectionTestResult] = useState<string>('');
 
   useEffect(() => {
     const settingsManager = getSettingsManager();
@@ -57,8 +58,37 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
     });
   };
 
+  const updateOllamaSetting = (key: keyof AppSettings['ollama'], value: any) => {
+    const settingsManager = getSettingsManager();
+    if (!settingsManager || !settings) return;
+    settingsManager.updateSettings({
+      ollama: { ...settings.ollama, [key]: value }
+    });
+  };
+
   const resetToDefaults = () => {
     getSettingsManager()?.reset();
+  };
+
+  const testOllamaConnection = async () => {
+    setConnectionTestResult('Testing connection...');
+    try {
+      const ollamaUrl = buildOllamaUrl(settings?.ollama.endpoint || 'localhost');
+      const response = await fetch(`${ollamaUrl}/api/tags`, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' }
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      const modelCount = data.models?.length || 0;
+      setConnectionTestResult(`✅ Connected! Found ${modelCount} model(s)`);
+    } catch (error) {
+      setConnectionTestResult(`❌ Connection failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
   };
 
   const runTest = async (testType: 'simple' | 'combine' | 'textnode' | 'ollama' | 'dynamic-ports') => {
@@ -244,6 +274,65 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
     </div>
   );
 
+  const renderOllamaSettings = () => (
+    <div className="space-y-4">
+      <div>
+        <div className="font-medium mb-2">Ollama Host</div>
+        <Input
+          value={settings.ollama.endpoint}
+          onChange={(e) => updateOllamaSetting('endpoint', e.target.value)}
+          placeholder="localhost or 192.168.1.100 or 192.168.1.100:8080"
+          className="mb-2"
+        />
+        <div className="text-xs text-muted-foreground space-y-1">
+          <p><strong>Examples:</strong></p>
+          <p>• <code>localhost</code> - Local Ollama (default port 11434)</p>
+          <p>• <code>192.168.1.100</code> - Remote IP (default port 11434)</p>
+          <p>• <code>192.168.1.100:8080</code> - Remote IP with custom port</p>
+        </div>
+      </div>
+
+      <div>
+        <div className="font-medium mb-2">Connection Test</div>
+        <Button
+          onClick={testOllamaConnection}
+          variant="outline"
+          size="sm"
+          className="w-full mb-2"
+        >
+          Test Connection
+        </Button>
+        {connectionTestResult && (
+          <div className="text-xs p-2 rounded bg-muted">
+            {connectionTestResult}
+          </div>
+        )}
+      </div>
+
+      <Separator />
+
+      <div className="space-y-2">
+        <div className="font-medium">Setup Instructions</div>
+        <div className="text-xs text-muted-foreground space-y-1">
+          <p><strong>For Local Development:</strong></p>
+          <p>• Use &ldquo;localhost&rdquo; as the host</p>
+          <p>• Start Ollama: <code>ollama serve</code></p>
+          
+          <p className="pt-2"><strong>For Remote Access:</strong></p>
+          <p>• Enable &ldquo;Expose Ollama to the network&rdquo; in Ollama settings</p>
+          <p>• Use your computer's IP address as the host</p>
+          <p>• May need to set OLLAMA_ORIGINS environment variable</p>
+        </div>
+      </div>
+
+      <div>
+        <div className="text-xs text-muted-foreground">
+          <strong>Generated URL:</strong> {buildOllamaUrl(settings.ollama.endpoint)}
+        </div>
+      </div>
+    </div>
+  );
+
   const renderTestSettings = () => (
     <div className="space-y-4">
       <div>
@@ -344,7 +433,7 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
             </Button>
           </div>
           <CardDescription>
-            Configure logging, canvas behavior, performance, and run tests
+            Configure logging, canvas behavior, Ollama connection, and run tests
           </CardDescription>
         </CardHeader>
 
@@ -356,6 +445,7 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
                 { id: 'logging', label: 'Logging', icon: Activity },
                 { id: 'canvas', label: 'Canvas', icon: Grid },
                 { id: 'performance', label: 'Performance', icon: Mouse },
+                { id: 'ollama', label: 'Ollama', icon: Brain },
                 { id: 'tests', label: 'Tests', icon: TestTube },
               ].map(({ id, label, icon: Icon }) => (
                 <Button
@@ -388,6 +478,7 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
             {activeTab === 'logging' && renderLoggingSettings()}
             {activeTab === 'canvas' && renderCanvasSettings()}
             {activeTab === 'performance' && renderPerformanceSettings()}
+            {activeTab === 'ollama' && renderOllamaSettings()}
             {activeTab === 'tests' && renderTestSettings()}
           </div>
         </div>

@@ -20,6 +20,9 @@ export interface AppSettings {
   performance: {
     enableThrottling: boolean;
   };
+  ollama: {
+    endpoint: string;
+  };
 }
 
 // Default settings
@@ -40,6 +43,9 @@ const defaultSettings: AppSettings = {
   },
   performance: {
     enableThrottling: true, // Keep for potential future use
+  },
+  ollama: {
+    endpoint: 'localhost'
   }
 };
 
@@ -282,3 +288,30 @@ export const testLoggingStyles = () => {
 
   console.log('\n=== END COMPARISON ===');
 };
+
+// Ollama URL utility
+export function buildOllamaUrl(endpoint: string): string {
+  const trimmed = endpoint.trim();
+  
+  // Return as-is if it already has protocol
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed;
+  }
+  
+  // Check if it has a port
+  const hasPort = trimmed.includes(':');
+  const baseUrl = hasPort ? trimmed : `${trimmed}:11434`;
+  
+  return `http://${baseUrl}`;
+}
+
+// Get Ollama URL from current settings
+export function getOllamaUrl(): string {
+  const manager = getSettingsManager();
+  if (!manager) {
+    return 'http://localhost:11434'; // Fallback
+  }
+  
+  const settings = manager.getSettings();
+  return buildOllamaUrl(settings.ollama.endpoint);
+}

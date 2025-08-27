@@ -3,6 +3,7 @@ import { TextNodeExecutor } from './execution/TextNodeExecutor';
 import { CombineNodeExecutor } from './nodes/CombineNode';
 import { OllamaNodeExecutor } from './execution/OllamaNodeExecutor';
 import { Workflow, BaseNode, NodeExecutor } from './types';
+import { getOllamaUrl } from './settings';
 
 // Helper function to create nodes from executor definitions
 function createNodeFromExecutor(nodeType: string, executor: NodeExecutor, id: string, label?: string, position?: { x: number, y: number }, configOverride?: any): BaseNode {
@@ -247,7 +248,7 @@ export async function testOllamaWorkflow() {
 
   // Execute workflow
   try {
-    console.log('\n--- Connecting to Ollama at localhost:11434 ---');
+    console.log(`\n--- Connecting to Ollama at ${getOllamaUrl()} ---`);
     const results = await engine.executeWorkflow(workflow);
     
     console.log('\n=== Ollama Execution Results ===');
@@ -259,7 +260,7 @@ export async function testOllamaWorkflow() {
     return results;
   } catch (error) {
     console.error('Ollama workflow execution failed:', error);
-    console.error('Make sure Ollama is running at localhost:11434 and the model is available');
+    console.error(`Make sure Ollama is running at ${getOllamaUrl()} and the model is available`);
     throw error;
   }
 }

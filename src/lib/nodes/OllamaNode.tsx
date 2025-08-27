@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/components/ui/button';
 import { Brain } from 'lucide-react';
 import { ImageData } from './ImageNode';
+import { getOllamaUrl } from '../settings';
 
 export interface OllamaConfig {
   model: string;
@@ -212,7 +213,7 @@ export class OllamaNodeExecutor extends NodeExecutor {
   }
 
   private async callOllama(prompt: string, systemPrompt: string, config: OllamaConfig): Promise<OllamaResponse> {
-    const ollamaUrl = 'http://localhost:11434/api/generate';
+    const ollamaUrl = `${getOllamaUrl()}/api/generate`;
     
     const requestBody = {
       model: config.model,
@@ -302,7 +303,7 @@ export class OllamaNodeExecutor extends NodeExecutor {
     systemPrompt: string, 
     config: OllamaConfig
   ): Promise<OllamaResponse> {
-    const ollamaUrl = 'http://localhost:11434/api/generate';
+    const ollamaUrl = `${getOllamaUrl()}/api/generate`;
     
     // Convert images to Ollama format (base64)
     const imagePrompts = images.map(img => img.data);
@@ -371,16 +372,30 @@ function OllamaModelSelect({ value, onChange }: OllamaModelSelectProps) {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch('/api/ollama/models');
-      const data = await response.json();
-      
-      if (data.success) {
-        setModels(data.models);
-      } else {
-        setError(data.error || 'Failed to fetch models');
+      const response = await fetch(`${getOllamaUrl()}/api/tags`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`Ollama API error: ${response.status} ${response.statusText}`);
       }
+
+      const data = await response.json();
+      const models = data.models?.map((model: any) => ({
+        name: model.name,
+        size: model.size,
+        digest: model.digest,
+        modified_at: model.modified_at,
+      })) || [];
+
+      setModels(models);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch models');
+      const errorMessage = err instanceof Error ? err.message : 'Failed to fetch models';
+      setError(errorMessage);
+      console.error('Failed to fetch Ollama models:', err);
     } finally {
       setLoading(false);
     }

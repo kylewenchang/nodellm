@@ -6,6 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { OllamaConfig } from '../execution/OllamaNodeExecutor';
+import { getOllamaUrl } from '../settings';
 
 interface OllamaModelSelectProps {
   value: string;
@@ -21,16 +22,30 @@ function OllamaModelSelect({ value, onChange }: OllamaModelSelectProps) {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch('/api/ollama/models');
-      const data = await response.json();
-      
-      if (data.success) {
-        setModels(data.models);
-      } else {
-        setError(data.error || 'Failed to fetch models');
+      const response = await fetch(`${getOllamaUrl()}/api/tags`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`Ollama API error: ${response.status} ${response.statusText}`);
       }
+
+      const data = await response.json();
+      const models = data.models?.map((model: any) => ({
+        name: model.name,
+        size: model.size,
+        digest: model.digest,
+        modified_at: model.modified_at,
+      })) || [];
+
+      setModels(models);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch models');
+      const errorMessage = err instanceof Error ? err.message : 'Failed to fetch models';
+      setError(errorMessage);
+      console.error('Failed to fetch Ollama models:', err);
     } finally {
       setLoading(false);
     }

@@ -1,4 +1,5 @@
 import { testOllamaWorkflow } from './test-workflow';
+import { getOllamaUrl } from './settings';
 
 async function runOllamaTest() {
   try {
@@ -14,7 +15,7 @@ async function runOllamaTest() {
     console.error('\nTroubleshooting:');
     console.error('1. Make sure Ollama is running: ollama serve');
     console.error('2. Install a model: ollama pull llama2');
-    console.error('3. Check if Ollama is accessible: curl http://localhost:11434/api/tags');
+    console.error(`3. Check if Ollama is accessible: curl ${getOllamaUrl()}/api/tags`);
     process.exit(1);
   }
 }
