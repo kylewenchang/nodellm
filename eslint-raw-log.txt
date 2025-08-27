@@ -1,0 +1,58 @@
+
+> app@0.1.0 lint
+> next lint
+
+
+./src/components/SettingsPanel.tsx
+323:33  Warning: `'` can be escaped with `&apos;`, `&lsquo;`, `&#39;`, `&rsquo;`.  react/no-unescaped-entities
+
+./src/components/WorkflowBuilder.tsx
+100:6  Warning: React Hook useEffect has a missing dependency: 'canvasController'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+184:6  Warning: React Hook useEffect has missing dependencies: 'canvasController', 'canvasState.nodes', 'canvasState.viewport.pan', and 'canvasState.viewport.zoom'. Either include them or remove the dependency array.  react-hooks/exhaustive-deps
+224:9  Warning: 'handleNodeClick' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+294:17  Warning: '_updateInputPorts' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+337:6  Warning: React Hook useEffect has a missing dependency: 'nodeExecutors'. Either include it or remove the dependency array.  react-hooks/exhaustive-deps
+606:27  Warning: 'isConnectionTarget' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+632:27  Warning: 'isConnectionSource' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+930:9  Warning: 'config' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+932:9  Warning: 'handleChange' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+
+./src/lib/BaseNode.ts
+248:25  Warning: 'portType' is defined but never used.  @typescript-eslint/no-unused-vars
+248:55  Warning: 'port' is defined but never used.  @typescript-eslint/no-unused-vars
+252:27  Warning: 'portType' is defined but never used.  @typescript-eslint/no-unused-vars
+252:57  Warning: 'port' is defined but never used.  @typescript-eslint/no-unused-vars
+256:28  Warning: 'portType' is defined but never used.  @typescript-eslint/no-unused-vars
+256:58  Warning: 'port' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./src/lib/ExecutionEngine.ts
+1:101  Warning: 'PortType' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./src/lib/canvas/CanvasController.ts
+9:3  Warning: 'InteractionState' is defined but never used.  @typescript-eslint/no-unused-vars
+10:3  Warning: 'ViewportState' is defined but never used.  @typescript-eslint/no-unused-vars
+11:3  Warning: 'DragOperation' is defined but never used.  @typescript-eslint/no-unused-vars
+12:3  Warning: 'ConnectionPreview' is defined but never used.  @typescript-eslint/no-unused-vars
+23:3  Warning: 'HitTestResult' is defined but never used.  @typescript-eslint/no-unused-vars
+24:3  Warning: 'PortInfo' is defined but never used.  @typescript-eslint/no-unused-vars
+1054:15  Warning: '_exhaustive' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+
+./src/lib/canvas/MouseHelper.ts
+4:36  Warning: 'logState' is defined but never used.  @typescript-eslint/no-unused-vars
+545:28  Warning: 'e' is defined but never used.  @typescript-eslint/no-unused-vars
+549:28  Warning: 'e' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./src/lib/nodes/CombineNode.tsx
+467:52  Warning: 'isCompact' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./src/lib/nodes/ImageNode.tsx
+4:158  Warning: 'InputPort' is defined but never used.  @typescript-eslint/no-unused-vars
+4:169  Warning: 'OutputPort' is defined but never used.  @typescript-eslint/no-unused-vars
+233:15  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+406:13  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+./src/lib/ui/ImageNodeConfig.tsx
+120:15  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+293:13  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+info  - Need to disable some ESLint rules? Learn more here: https://nextjs.org/docs/app/api-reference/config/eslint#disabling-rules
