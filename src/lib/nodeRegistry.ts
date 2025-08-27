@@ -3,8 +3,7 @@ import { OllamaNodeExecutor } from './execution/OllamaNodeExecutor';
 import { GeminiNodeExecutor } from './nodes/GeminiNode';
 import { CombineNodeExecutor } from './nodes/CombineNode';
 import { ImageNodeExecutor } from './execution/ImageNodeExecutor';
-import { TextInputNodeExecutor } from './execution/TextInputNodeExecutor';
-import { TextNodeExecutor } from './nodes/TextNode';
+import { TextNodeExecutor } from './execution/TextNodeExecutor';
 import { nodeUIRegistry } from './ui/nodeUIRegistry';
 
 // Node registry - single source of truth for all node types
@@ -14,7 +13,6 @@ class NodeRegistry {
 
   constructor() {
     // Register all available node types
-    this.register(() => new TextInputNodeExecutor());
     this.register(() => new TextNodeExecutor());
     this.register(() => new ImageNodeExecutor());
     this.register(() => new CombineNodeExecutor());

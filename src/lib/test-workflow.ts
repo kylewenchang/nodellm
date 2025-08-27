@@ -1,7 +1,7 @@
 import { ExecutionEngine } from './ExecutionEngine';
-import { TextNodeExecutor } from './nodes/TextNode';
+import { TextNodeExecutor } from './execution/TextNodeExecutor';
 import { CombineNodeExecutor } from './nodes/CombineNode';
-import { OllamaNodeExecutor } from './nodes/OllamaNode';
+import { OllamaNodeExecutor } from './execution/OllamaNodeExecutor';
 import { Workflow, BaseNode, NodeExecutor } from './types';
 
 // Helper function to create nodes from executor definitions
